@@ -7,7 +7,7 @@ import { Progress } from '@/components/ui/progress';
 
 type Mode = 'learn' | 'practice' | 'challenge';
 type Phase = 'map' | 'briefing' | 'calculate' | 'hunt' | 'explain' | 'result';
-type Question = { prompt: string; answer: number; unit: string; formula: string; hint: string; values: string };
+type Question = { prompt: string; answer: number; unit: string; formula: string; hint: string; values: string; shape: 'circle' | 'sector'; angle?: number };
 
 const MODES: Record<Mode, { name: string; ribbon: string; desc: string; color: string }> = {
   learn: { name: '學習模式', ribbon: '看提示，找出答案', desc: '不限時間，跟著提示找出舉著正確答案牌的卡皮巴拉。', color: '#3f8b67' },
@@ -23,19 +23,19 @@ const LEVELS = [
 
 const QUESTIONS: Question[][] = [
   [
-    { prompt: '直徑 10 公分的圓，圓周長約是多少？', answer: 31.4, unit: '公分', formula: '直徑 × 3.14', hint: '圓周長＝直徑×3.14', values: '直徑＝10 公分' },
-    { prompt: '半徑 6 公分的圓，面積約是多少？', answer: 113.04, unit: '平方公分', formula: '半徑 × 半徑 × 3.14', hint: '面積要記得半徑平方', values: '半徑＝6 公分' },
-    { prompt: '圓周長是 62.8 公分，直徑是多少？', answer: 20, unit: '公分', formula: '圓周長 ÷ 3.14', hint: '用圓周長反推直徑', values: '圓周長＝62.8 公分' },
+    { prompt: '直徑 10 公分的圓，圓周長約是多少？', answer: 31.4, unit: '公分', formula: '直徑 × 3.14', hint: '圓周長＝直徑×3.14', values: '直徑＝10 公分', shape: 'circle' },
+    { prompt: '半徑 6 公分的圓，面積約是多少？', answer: 113.04, unit: '平方公分', formula: '半徑 × 半徑 × 3.14', hint: '面積要記得半徑平方', values: '半徑＝6 公分', shape: 'circle' },
+    { prompt: '圓周長是 62.8 公分，直徑是多少？', answer: 20, unit: '公分', formula: '圓周長 ÷ 3.14', hint: '用圓周長反推直徑', values: '圓周長＝62.8 公分', shape: 'circle' },
   ],
   [
-    { prompt: '半徑 10 公分、圓心角 90° 的扇形，面積約是多少？', answer: 78.5, unit: '平方公分', formula: '半徑² × 3.14 × 90/360', hint: '90° 是整個圓的 1/4', values: '半徑＝10 公分　圓心角＝90°' },
-    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，弧長約是多少？', answer: 25.12, unit: '公尺', formula: '半徑 × 2 × 3.14 × 120/360', hint: '弧長＝圓周長×角度比例', values: '半徑＝12 公尺　圓心角＝120°' },
-    { prompt: '半徑 8 公分、圓心角 45° 的扇形，面積約是多少？', answer: 25.12, unit: '平方公分', formula: '半徑² × 3.14 × 45/360', hint: '45° 是整個圓的 1/8', values: '半徑＝8 公分　圓心角＝45°' },
+    { prompt: '半徑 10 公分、圓心角 90° 的扇形，面積約是多少？', answer: 78.5, unit: '平方公分', formula: '半徑² × 3.14 × 90/360', hint: '90° 是整個圓的 1/4', values: '半徑＝10 公分　圓心角＝90°', shape: 'sector', angle: 90 },
+    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，弧長約是多少？', answer: 25.12, unit: '公尺', formula: '半徑 × 2 × 3.14 × 120/360', hint: '弧長＝圓周長×角度比例', values: '半徑＝12 公尺　圓心角＝120°', shape: 'sector', angle: 120 },
+    { prompt: '半徑 8 公分、圓心角 45° 的扇形，面積約是多少？', answer: 25.12, unit: '平方公分', formula: '半徑² × 3.14 × 45/360', hint: '45° 是整個圓的 1/8', values: '半徑＝8 公分　圓心角＝45°', shape: 'sector', angle: 45 },
   ],
   [
-    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，周長約是多少？', answer: 49.12, unit: '公尺', formula: '弧長 ＋ 半徑 × 2', hint: '扇形周長還有兩條半徑', values: '半徑＝12 公尺　圓心角＝120°' },
-    { prompt: '半徑 20 公分、圓心角 270° 的扇形，面積約是多少？', answer: 942, unit: '平方公分', formula: '半徑² × 3.14 × 270/360', hint: '270° 是整個圓的 3/4', values: '半徑＝20 公分　圓心角＝270°' },
-    { prompt: '一個 1/8 圓的扇形，半徑 10 公尺，面積約是多少？', answer: 39.25, unit: '平方公尺', formula: '半徑² × 3.14 × 1/8', hint: '先算整圓面積，再取 1/8', values: '半徑＝10 公尺　八分之一圓' },
+    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，周長約是多少？', answer: 49.12, unit: '公尺', formula: '弧長 ＋ 半徑 × 2', hint: '扇形周長還有兩條半徑', values: '半徑＝12 公尺　圓心角＝120°', shape: 'sector', angle: 120 },
+    { prompt: '半徑 20 公分、圓心角 270° 的扇形，面積約是多少？', answer: 942, unit: '平方公分', formula: '半徑² × 3.14 × 270/360', hint: '270° 是整個圓的 3/4', values: '半徑＝20 公分　圓心角＝270°', shape: 'sector', angle: 270 },
+    { prompt: '一個 1/8 圓的扇形，半徑 10 公尺，面積約是多少？', answer: 39.25, unit: '平方公尺', formula: '半徑² × 3.14 × 1/8', hint: '先算整圓面積，再取 1/8', values: '半徑＝10 公尺　八分之一圓', shape: 'sector', angle: 45 },
   ],
 ];
 
@@ -146,7 +146,7 @@ export default function Home() {
     </section> : <section className="play-screen">
       <header className="play-header"><Button variant="outline" size="icon-lg" onClick={() => setPhase('map')} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>第 {level} 關・{MODES[mode].name}</span><b>{levelData.name}</b></div><div className="hud"><span className="hearts">{[0,1,2,3,4].map(i => <Heart key={i} fill={i < hearts ? 'currentColor' : 'transparent'} className={i < hearts ? '' : 'lost'} />)}</span><span><Clock3 /> {mode === 'challenge' ? time : mode === 'learn' ? '∞' : huntTime}</span><span><Target /> {score}/{target}</span><span className="combo">×{Math.max(1, combo)}</span><Button variant="outline" size="icon-sm"><Pause /></Button></div></header>
       {phase === 'briefing' && <Briefing mode={mode} level={levelData} onStart={() => { setHuntTime(searchLimit); setFeedback(level === 1 ? '看題目，敲出正確公式！' : '看題目，敲出正確答案！'); setPhase('hunt'); }} onBack={() => setPhase('map')} />}
-      {phase === 'hunt' && <div className="game-layout"><aside className="question-panel formula-mission"><div className="question-number">題目 {score + 1} / {target}</div><div className="geometry-figure"><div className="sector" /><span>{question.values}</span></div><h2>{question.prompt}</h2><div className="mission-callout"><Target /><div><b>{level === 1 ? '敲出正確公式！' : '敲出正確答案！'}</b><p>{level === 1 ? '第一關不用計算，看到題型就辨認公式。' : '看清楚每隻卡皮巴拉舉起的答案牌。'}</p></div></div>
+      {phase === 'hunt' && <div className="game-layout"><aside className="question-panel formula-mission"><div className="question-number">題目 {score + 1} / {target}</div><div className="geometry-figure"><div className={`geometry-shape ${question.shape}`} style={question.shape === 'sector' ? { '--angle': `${question.angle ?? 90}deg` } as React.CSSProperties : undefined} /><span>{question.values}</span></div><h2>{question.prompt}</h2><div className="mission-callout"><Target /><div><b>{level === 1 ? '敲出正確公式！' : '敲出正確答案！'}</b><p>{level === 1 ? '第一關不用計算，看到題型就辨認公式。' : '看清楚每隻卡皮巴拉舉起的答案牌。'}</p></div></div>
         {mode === 'learn' && <div className="hint-card"><Snowflake /> 不限時間，仔細看清楚每張{level === 1 ? '公式' : '答案'}牌。</div>}{mode !== 'learn' && <div className={`hint-card ${mode === 'challenge' ? 'challenge-note' : ''}`}><Clock3 /> {level === 2 ? '本關每題有 20 秒，可隨時提早作答！' : `在 ${searchLimit} 秒內找出正確${level === 1 ? '公式' : '答案'}`}</div>}</aside>
         <section className="arena-panel"><div className="arena-top"><div><span>{levelData.scene}</span><b>{levelData.grid} × {levelData.grid} {level === 1 ? '公式' : '答案'}雪洞</b></div><div className="hunt-clock"><Clock3 /> {mode === 'learn' ? '不限時' : `${huntTime} 秒`}</div></div><div className={`hole-grid grid-${levelData.grid}`}>{Array.from({ length: levelData.grid ** 2 }, (_, hole) => { const idx = activeHoles.indexOf(hole); const value = answerChoices[idx]; const active = idx >= 0; const pose = idx >= 0 ? idx % CAPY_POSES.length : 0; const image = correctHit === hole ? '/assets/capy-happy.webp' : hitIndex === hole ? '/assets/capy-hit.webp' : CAPY_POSES[pose]; const label = typeof value === 'number' ? formatAnswer(value) : value; return <button key={hole} className={`snow-hole ${active ? 'active' : ''} ${hitIndex === hole ? 'hit' : ''} ${correctHit === hole ? 'correct' : ''}`} onClick={() => active && correctHit === null && chooseAnswer(value, hole)} disabled={!active}>{active && <span className={`capy peeking-capy pose-${pose}`}><img src={image} alt={`舉著${level === 1 ? '公式' : '答案'}牌、從洞口探頭探腦的卡皮巴拉`} /><span className={`answer-card pose-${pose} ${level === 1 ? 'formula-card' : ''}`}>{label}</span></span>}</button>; })}</div><div className={`feedback ${feedback.includes('答對') ? 'good' : ''}`}>{feedback || (level === 1 ? '看題目，敲出正確公式！' : '看題目，敲出正確答案！')}</div><Progress value={(score / target) * 100} /></section></div>}
       {phase === 'explain' && <Explanation question={question} score={score} target={target} onNext={continueAfterExplanation} />}
