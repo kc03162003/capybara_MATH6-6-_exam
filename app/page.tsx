@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 
 type Mode = 'learn' | 'practice' | 'challenge';
-type Phase = 'map' | 'briefing' | 'calculate' | 'hunt' | 'result';
+type Phase = 'map' | 'briefing' | 'calculate' | 'hunt' | 'explain' | 'result';
 type Question = { prompt: string; answer: number; unit: string; formula: string; hint: string; values: string };
 
 const MODES: Record<Mode, { name: string; ribbon: string; desc: string; color: string }> = {
@@ -52,6 +52,8 @@ export default function Home() {
   const [huntTime, setHuntTime] = useState(12);
   const [feedback, setFeedback] = useState('');
   const [hitIndex, setHitIndex] = useState<number | null>(null);
+  const [correctHit, setCorrectHit] = useState<number | null>(null);
+  const [showWrongHint, setShowWrongHint] = useState(false);
   const [showHelp, setShowHelp] = useState(true);
 
   const levelData = LEVELS[level - 1];
@@ -68,11 +70,11 @@ export default function Home() {
 
   const resetGame = useCallback(() => {
     setQuestionIndex(0); setScore(0); setHearts(5); setCombo(0); setTime(80);
-    setFeedback(''); setHitIndex(null); setShowHelp(false); setPhase('briefing');
+    setFeedback(''); setHitIndex(null); setCorrectHit(null); setShowWrongHint(false); setShowHelp(false); setPhase('briefing');
   }, []);
 
   useEffect(() => {
-    if (phase !== 'hunt' || mode === 'learn') return;
+    if (phase !== 'hunt' || mode === 'learn' || showWrongHint) return;
     const tick = window.setInterval(() => {
       setHuntTime(t => {
         if (t <= 1) { setFeedback('卡皮巴拉換了一組公式牌！'); setQuestionIndex(i => i + 1); setHitIndex(null); return searchLimit; }
@@ -80,16 +82,16 @@ export default function Home() {
       });
     }, 1000);
     return () => clearInterval(tick);
-  }, [phase, searchLimit, mode]);
+  }, [phase, searchLimit, mode, showWrongHint]);
 
   useEffect(() => {
-    if (mode !== 'challenge' || (phase !== 'calculate' && phase !== 'hunt')) return;
+    if (mode !== 'challenge' || (phase !== 'calculate' && phase !== 'hunt') || showWrongHint) return;
     const tick = window.setInterval(() => setTime(t => {
       if (t <= 1) { setPhase('result'); return 0; }
       return t - 1;
     }), 1000);
     return () => clearInterval(tick);
-  }, [mode, phase]);
+  }, [mode, phase, showWrongHint]);
 
   useEffect(() => {
     const context = (document as Document & { modelContext?: { registerTool: (tool: unknown, options?: { signal?: AbortSignal }) => void | Promise<void> } }).modelContext;
@@ -103,7 +105,7 @@ export default function Home() {
       execute(input: unknown) {
         const data = input as { level?: number; mode?: Mode };
         if (![1, 2, 3].includes(data.level ?? 0) || !data.mode || !['learn', 'practice', 'challenge'].includes(data.mode)) throw new Error('level 或 mode 無效');
-        setLevel(data.level!); setMode(data.mode); setQuestionIndex(0); setScore(0); setHearts(5); setCombo(0); setTime(80); setFeedback(''); setHitIndex(null); setShowHelp(false); setPhase('briefing');
+        setLevel(data.level!); setMode(data.mode); setQuestionIndex(0); setScore(0); setHearts(5); setCombo(0); setTime(80); setFeedback(''); setHitIndex(null); setCorrectHit(null); setShowWrongHint(false); setShowHelp(false); setPhase('briefing');
         return { status: 'ready', level: data.level, mode: data.mode };
       },
     }, { signal: lifecycle.signal })).catch(() => undefined);
@@ -112,36 +114,52 @@ export default function Home() {
 
   const chooseFormula = (value: string, hole: number) => {
     if (value === question.formula) {
-      const next = score + 1; setScore(next); setCombo(c => c + 1); setFeedback('答對了！雪花連擊＋1');
-      if (next >= target) { window.setTimeout(() => setPhase('result'), 650); return; }
-      window.setTimeout(() => { setQuestionIndex(i => i + 1); setHitIndex(null); setHuntTime(searchLimit); setFeedback('看題目，敲出正確公式！'); }, 650);
+      const next = score + 1; setScore(next); setCombo(c => c + 1); setCorrectHit(hole); setFeedback('答對了！卡皮巴拉開心跳起來！');
+      window.setTimeout(() => setPhase('explain'), 700);
     } else {
       const next = hearts - 1; setHearts(next); setCombo(0); setHitIndex(hole); setFeedback(`再檢查一次：${question.hint}`);
-      if (next <= 0) window.setTimeout(() => setPhase('result'), 850);
+      if (next <= 0) window.setTimeout(() => setPhase('result'), 850); else window.setTimeout(() => setShowWrongHint(true), 450);
     }
+  };
+
+  const continueAfterExplanation = () => {
+    if (score >= target) { setPhase('result'); return; }
+    setQuestionIndex(i => i + 1); setHitIndex(null); setCorrectHit(null); setHuntTime(searchLimit); setFeedback('看題目，敲出正確公式！'); setPhase('hunt');
   };
 
   return <main className="game-shell">
     <div className="snow" aria-hidden="true" />
     {phase === 'map' ? <section className="map-screen home-screen">
       <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="star-total"><Star fill="currentColor" /> 0 / 9</div></header>
-      <div className="home-intro"><div><span className="eyebrow">選一個關卡，再選訓練方式</span><h2>今天要去哪裡練習？</h2><p>每一關都有專屬場景與數學任務。先用紙筆計算，準備好再敲答案。</p></div><aside className="professor-card"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>看清楚關卡圖片，就知道今天要練什麼！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside></div>
-      <div className="level-gallery">{LEVELS.map(l => <button key={l.id} className={`level-card ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)} aria-pressed={level === l.id}><div className="level-card-title"><span>{l.id}</span><div><b>{l.name}</b><small>第 {l.id} 關</small></div></div><img src={l.image} alt={l.alt} /><div className="level-card-meta"><strong>{l.grid} × {l.grid} 雪洞</strong><em>{l.focus}</em></div></button>)}</div>
+      <div className="forest-map-stage" style={{ backgroundImage: "url('/assets/forest-world-map-v2.png')" }}>
+        <aside className="professor-card map-professor"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>沿著雪地小路，挑選今天的公式任務！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside>
+        <div className="level-path forest-regions">{LEVELS.map(l => <button key={l.id} className={`level-marker marker-${l.id} ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)} aria-pressed={level === l.id}><span>{l.id}</span><b>{l.name}</b><small>{l.grid}×{l.grid}・{l.focus}</small></button>)}</div>
+      </div>
       <section className="mode-dock"><div className="mode-copy"><span>目前選擇</span><h2>第 {level} 關・{levelData.name}</h2><p>{levelData.focus}</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><Button className="primary-cta" onClick={resetGame}>開始第 {level} 關 <Target /></Button></section>
     </section> : <section className="play-screen">
       <header className="play-header"><Button variant="outline" size="icon-lg" onClick={() => setPhase('map')} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>第 {level} 關・{MODES[mode].name}</span><b>{levelData.name}</b></div><div className="hud"><span className="hearts">{[0,1,2,3,4].map(i => <Heart key={i} fill={i < hearts ? 'currentColor' : 'transparent'} className={i < hearts ? '' : 'lost'} />)}</span><span><Clock3 /> {mode === 'challenge' ? time : mode === 'learn' ? '∞' : huntTime}</span><span><Target /> {score}/{target}</span><span className="combo">×{Math.max(1, combo)}</span><Button variant="outline" size="icon-sm"><Pause /></Button></div></header>
       {phase === 'briefing' && <Briefing mode={mode} level={levelData} onStart={() => { setHuntTime(searchLimit); setFeedback('看題目，敲出正確公式！'); setPhase('hunt'); }} onBack={() => setPhase('map')} />}
       {phase === 'hunt' && <div className="game-layout"><aside className="question-panel formula-mission"><div className="question-number">題目 {score + 1} / {target}</div><div className="geometry-figure"><div className="sector" /><span>{question.values}</span></div><h2>{question.prompt}</h2><div className="mission-callout"><Target /><div><b>敲出正確公式！</b><p>不用算出答案，看到題型就立刻出擊。</p></div></div>
         {mode === 'learn' && <div className="hint-card"><Snowflake /> 水豚博士提示：{question.hint}</div>}{mode === 'practice' && <div className="hint-card"><Clock3 /> 在 {searchLimit} 秒內找出正確公式</div>}{mode === 'challenge' && <div className="hint-card challenge-note"><Clock3 /> 80 秒高速連擊，公式牌每 {searchLimit} 秒更新！</div>}</aside>
-        <section className="arena-panel"><div className="arena-top"><div><span>{levelData.scene}</span><b>{levelData.grid} × {levelData.grid} 公式雪洞</b></div><div className="hunt-clock"><Clock3 /> {mode === 'learn' ? '不限時' : `${huntTime} 秒`}</div></div><div className={`hole-grid grid-${levelData.grid}`}>{Array.from({ length: levelData.grid ** 2 }, (_, hole) => { const idx = activeHoles.indexOf(hole); const value = formulaAnswers[idx]; const active = idx >= 0; return <button key={hole} className={`snow-hole ${active ? 'active' : ''} ${hitIndex === hole ? 'hit' : ''}`} onClick={() => active && chooseFormula(value, hole)} disabled={!active}><span className="garland" />{active && <span className="capy"><img src={hitIndex === hole ? '/assets/capy-hit.webp' : '/assets/capy-normal.webp'} alt="舉著公式牌的卡皮巴拉" /><b>{value}</b></span>}</button>; })}</div><div className={`feedback ${feedback.includes('答對') ? 'good' : ''}`}>{feedback || '看題目，敲出正確公式！'}</div><Progress value={(score / target) * 100} /></section></div>}
+        <section className="arena-panel"><div className="arena-top"><div><span>{levelData.scene}</span><b>{levelData.grid} × {levelData.grid} 公式雪洞</b></div><div className="hunt-clock"><Clock3 /> {mode === 'learn' ? '不限時' : `${huntTime} 秒`}</div></div><div className={`hole-grid grid-${levelData.grid}`}>{Array.from({ length: levelData.grid ** 2 }, (_, hole) => { const idx = activeHoles.indexOf(hole); const value = formulaAnswers[idx]; const active = idx >= 0; const image = correctHit === hole ? '/assets/capy-happy.webp' : hitIndex === hole ? '/assets/capy-hit.webp' : '/assets/capy-normal.webp'; return <button key={hole} className={`snow-hole ${active ? 'active' : ''} ${hitIndex === hole ? 'hit' : ''} ${correctHit === hole ? 'correct' : ''}`} onClick={() => active && correctHit === null && chooseFormula(value, hole)} disabled={!active}><span className="capy peeking-capy"><img src={image} alt="從洞口探頭探腦的卡皮巴拉" /></span>{active && <span className="answer-card">{value}</span>}</button>; })}</div><div className={`feedback ${feedback.includes('答對') ? 'good' : ''}`}>{feedback || '看題目，敲出正確公式！'}</div><Progress value={(score / target) * 100} /></section></div>}
+      {phase === 'explain' && <Explanation question={question} score={score} target={target} onNext={continueAfterExplanation} />}
       {phase === 'result' && <Result won={score >= target} score={score} target={target} hearts={hearts} onRetry={resetGame} onMap={() => setPhase('map')} />}
     </section>}
     {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} />}
+    {showWrongHint && <WrongHint hint={question.hint} onClose={() => { setShowWrongHint(false); setHitIndex(null); setHuntTime(searchLimit); setFeedback('再看一次題目，找出正確公式！'); }} />}
   </main>;
 }
 
 function Briefing({ mode, level, onStart, onBack }: { mode: Mode; level: typeof LEVELS[number]; onStart: () => void; onBack: () => void }) {
   return <div className="briefing"><img src="/assets/professor.webp" alt="水豚博士" /><div className="speech"><span>{MODES[mode].name}</span><h2>{level.name}任務說明</h2><p>{MODES[mode].desc}</p><ol><li>先看題目，辨認要找的是周長、面積或弧長。</li><li>觀察同時冒出的卡皮巴拉公式牌。</li><li>直接敲擊舉著正確公式的卡皮巴拉！</li></ol><div><Button variant="outline" onClick={onBack}>稍後再來</Button><Button className="ready-button" onClick={onStart}>開始公式獵手</Button></div></div></div>;
+}
+
+function Explanation({ question, score, target, onNext }: { question: Question; score: number; target: number; onNext: () => void }) {
+  return <div className="explanation-screen"><div className="explanation-card"><img src="/assets/capy-happy.webp" alt="答對後開心跳起來的卡皮巴拉" /><div><span className="eyebrow">答對了！</span><h2>這題的正確公式</h2><div className="correct-formula">{question.formula}</div><p><b>為什麼？</b> {question.hint}。題目給你的資料是「{question.values}」，先辨認題型，就能找到這個公式。</p><div className="explain-progress"><Star fill="currentColor" /> 已答對 {score} / {target} 題</div><Button className="ready-button" onClick={onNext}>{score >= target ? '查看過關結果' : '下一題'}</Button></div></div></div>;
+}
+
+function WrongHint({ hint, onClose }: { hint: string; onClose: () => void }) {
+  return <div className="overlay wrong-hint" role="dialog" aria-modal="true"><div className="wrong-hint-card"><img src="/assets/professor.webp" alt="卡皮巴拉博士" /><div><span className="eyebrow">卡皮巴拉博士提示</span><h2>別急，再觀察一次！</h2><p>{hint}</p><Button className="ready-button" onClick={onClose}>我再試一次</Button></div></div></div>;
 }
 
 function Result({ won, score, target, hearts, onRetry, onMap }: { won: boolean; score: number; target: number; hearts: number; onRetry: () => void; onMap: () => void }) {
