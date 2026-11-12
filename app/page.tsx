@@ -16,26 +16,26 @@ const MODES: Record<Mode, { name: string; ribbon: string; desc: string; color: s
 };
 
 const LEVELS = [
-  { id: 1, name: '圓圓松林', grid: 3, focus: '圓周長・圓面積', scene: '松林雪丘' },
-  { id: 2, name: '扇形禮物工坊', grid: 4, focus: '弧長・扇形面積', scene: '薑餅工坊' },
-  { id: 3, name: '星光幾何廣場', grid: 5, focus: '扇形周長・綜合題', scene: '星光廣場' },
+  { id: 1, name: '圓圓松林', grid: 3, focus: '圓周長・圓面積', scene: '松林雪丘', image: '/assets/level-round-pine.png', alt: '充滿圓形花圈與圓形燈飾的聖誕松林' },
+  { id: 2, name: '扇形禮物工坊', grid: 4, focus: '弧長・扇形面積', scene: '薑餅工坊', image: '/assets/level-sector-workshop.png', alt: '用扇形禮盒與弧形窗戶布置的聖誕禮物工坊' },
+  { id: 3, name: '星光幾何廣場', grid: 5, focus: '扇形周長・綜合題', scene: '星光廣場', image: '/assets/level-starlight-plaza.png', alt: '布滿星光與幾何圖案的聖誕村廣場' },
 ];
 
 const QUESTIONS: Question[][] = [
   [
-    { prompt: '直徑 10 公分的圓，圓周長約是多少？', answer: 31.4, unit: '公分', formula: '直徑 × 3.14', hint: '圓周長＝直徑×3.14', values: 'd = 10 cm' },
-    { prompt: '半徑 6 公分的圓，面積約是多少？', answer: 113.04, unit: '平方公分', formula: '半徑 × 半徑 × 3.14', hint: '面積要記得半徑平方', values: 'r = 6 cm' },
-    { prompt: '圓周長是 62.8 公分，直徑是多少？', answer: 20, unit: '公分', formula: '圓周長 ÷ 3.14', hint: '用圓周長反推直徑', values: 'C = 62.8 cm' },
+    { prompt: '直徑 10 公分的圓，圓周長約是多少？', answer: 31.4, unit: '公分', formula: '直徑 × 3.14', hint: '圓周長＝直徑×3.14', values: '直徑＝10 公分' },
+    { prompt: '半徑 6 公分的圓，面積約是多少？', answer: 113.04, unit: '平方公分', formula: '半徑 × 半徑 × 3.14', hint: '面積要記得半徑平方', values: '半徑＝6 公分' },
+    { prompt: '圓周長是 62.8 公分，直徑是多少？', answer: 20, unit: '公分', formula: '圓周長 ÷ 3.14', hint: '用圓周長反推直徑', values: '圓周長＝62.8 公分' },
   ],
   [
-    { prompt: '半徑 10 公分、圓心角 90° 的扇形，面積約是多少？', answer: 78.5, unit: '平方公分', formula: '半徑² × 3.14 × 90/360', hint: '90° 是整個圓的 1/4', values: 'r = 10 cm　θ = 90°' },
-    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，弧長約是多少？', answer: 25.12, unit: '公尺', formula: '半徑 × 2 × 3.14 × 120/360', hint: '弧長＝圓周長×角度比例', values: 'r = 12 m　θ = 120°' },
-    { prompt: '半徑 8 公分、圓心角 45° 的扇形，面積約是多少？', answer: 25.12, unit: '平方公分', formula: '半徑² × 3.14 × 45/360', hint: '45° 是整個圓的 1/8', values: 'r = 8 cm　θ = 45°' },
+    { prompt: '半徑 10 公分、圓心角 90° 的扇形，面積約是多少？', answer: 78.5, unit: '平方公分', formula: '半徑² × 3.14 × 90/360', hint: '90° 是整個圓的 1/4', values: '半徑＝10 公分　圓心角＝90°' },
+    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，弧長約是多少？', answer: 25.12, unit: '公尺', formula: '半徑 × 2 × 3.14 × 120/360', hint: '弧長＝圓周長×角度比例', values: '半徑＝12 公尺　圓心角＝120°' },
+    { prompt: '半徑 8 公分、圓心角 45° 的扇形，面積約是多少？', answer: 25.12, unit: '平方公分', formula: '半徑² × 3.14 × 45/360', hint: '45° 是整個圓的 1/8', values: '半徑＝8 公分　圓心角＝45°' },
   ],
   [
-    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，周長約是多少？', answer: 49.12, unit: '公尺', formula: '弧長 ＋ 半徑 × 2', hint: '扇形周長還有兩條半徑', values: 'r = 12 m　θ = 120°' },
-    { prompt: '半徑 20 公分、圓心角 270° 的扇形，面積約是多少？', answer: 942, unit: '平方公分', formula: '半徑² × 3.14 × 270/360', hint: '270° 是整個圓的 3/4', values: 'r = 20 cm　θ = 270°' },
-    { prompt: '一個 1/8 圓的扇形，半徑 10 公尺，面積約是多少？', answer: 39.25, unit: '平方公尺', formula: '半徑² × 3.14 × 1/8', hint: '先算整圓面積，再取 1/8', values: 'r = 10 m　1/8 圓' },
+    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，周長約是多少？', answer: 49.12, unit: '公尺', formula: '弧長 ＋ 半徑 × 2', hint: '扇形周長還有兩條半徑', values: '半徑＝12 公尺　圓心角＝120°' },
+    { prompt: '半徑 20 公分、圓心角 270° 的扇形，面積約是多少？', answer: 942, unit: '平方公分', formula: '半徑² × 3.14 × 270/360', hint: '270° 是整個圓的 3/4', values: '半徑＝20 公分　圓心角＝270°' },
+    { prompt: '一個 1/8 圓的扇形，半徑 10 公尺，面積約是多少？', answer: 39.25, unit: '平方公尺', formula: '半徑² × 3.14 × 1/8', hint: '先算整圓面積，再取 1/8', values: '半徑＝10 公尺　八分之一圓' },
   ],
 ];
 
@@ -136,13 +136,11 @@ export default function Home() {
 
   return <main className="game-shell">
     <div className="snow" aria-hidden="true" />
-    {phase === 'map' ? <section className="map-screen">
+    {phase === 'map' ? <section className="map-screen home-screen">
       <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="star-total"><Star fill="currentColor" /> 0 / 9</div></header>
-      <div className="map-stage" style={{ backgroundImage: "url('/assets/world-map.webp')" }}><div className="map-frost" />
-        <aside className="professor-card"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>先用紙筆想清楚，再敲出正確答案！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside>
-        <div className="level-path">{LEVELS.map(l => <button key={l.id} className={`level-marker marker-${l.id} ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)}><span>{l.id}</span><b>{l.name}</b><small>{l.grid}×{l.grid}・{l.focus}</small></button>)}</div>
-      </div>
-      <section className="mode-dock"><div className="mode-copy"><span>選擇訓練方式</span><h2>{levelData.name}</h2><p>{levelData.focus}</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><Button className="primary-cta" onClick={resetGame}>前往任務 <Target /></Button></section>
+      <div className="home-intro"><div><span className="eyebrow">選一個關卡，再選訓練方式</span><h2>今天要去哪裡練習？</h2><p>每一關都有專屬場景與數學任務。先用紙筆計算，準備好再敲答案。</p></div><aside className="professor-card"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>看清楚關卡圖片，就知道今天要練什麼！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside></div>
+      <div className="level-gallery">{LEVELS.map(l => <button key={l.id} className={`level-card ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)} aria-pressed={level === l.id}><div className="level-card-title"><span>{l.id}</span><div><b>{l.name}</b><small>第 {l.id} 關</small></div></div><img src={l.image} alt={l.alt} /><div className="level-card-meta"><strong>{l.grid} × {l.grid} 雪洞</strong><em>{l.focus}</em></div></button>)}</div>
+      <section className="mode-dock"><div className="mode-copy"><span>目前選擇</span><h2>第 {level} 關・{levelData.name}</h2><p>{levelData.focus}</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><Button className="primary-cta" onClick={resetGame}>開始第 {level} 關 <Target /></Button></section>
     </section> : <section className="play-screen">
       <header className="play-header"><Button variant="outline" size="icon-lg" onClick={() => setPhase('map')} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>第 {level} 關・{MODES[mode].name}</span><b>{levelData.name}</b></div><div className="hud"><span className="hearts">{[0,1,2,3,4].map(i => <Heart key={i} fill={i < hearts ? 'currentColor' : 'transparent'} className={i < hearts ? '' : 'lost'} />)}</span><span><Clock3 /> {mode === 'challenge' ? time : huntTime}</span><span><Target /> {score}/{target}</span><span className="combo">×{Math.max(1, combo)}</span><Button variant="outline" size="icon-sm"><Pause /></Button></div></header>
       {phase === 'briefing' && <Briefing mode={mode} level={levelData} onStart={() => setPhase('calculate')} onBack={() => setPhase('map')} />}
