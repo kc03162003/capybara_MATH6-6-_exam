@@ -17,8 +17,8 @@ const MODES: Record<Mode, { name: string; ribbon: string; desc: string; color: s
 
 const LEVELS = [
   { id: 1, name: '圓圓松林', grid: 3, focus: '圓周長・圓面積', scene: '松林雪丘', image: '/assets/level-round-pine.png', alt: '充滿圓形花圈與圓形燈飾的聖誕松林' },
-  { id: 2, name: '扇形禮物工坊', grid: 4, focus: '弧長・扇形面積', scene: '薑餅工坊', image: '/assets/level-sector-workshop.png', alt: '用扇形禮盒與弧形窗戶布置的聖誕禮物工坊' },
-  { id: 3, name: '星光幾何廣場', grid: 5, focus: '扇形周長・綜合題', scene: '星光廣場', image: '/assets/level-starlight-plaza.png', alt: '布滿星光與幾何圖案的聖誕村廣場' },
+  { id: 2, name: '扇形禮物工坊', grid: 3, focus: '弧長・扇形面積', scene: '薑餅工坊', image: '/assets/level-sector-workshop.png', alt: '用扇形禮盒與弧形窗戶布置的聖誕禮物工坊' },
+  { id: 3, name: '星光幾何廣場', grid: 3, focus: '扇形周長・綜合題', scene: '星光廣場', image: '/assets/level-starlight-plaza.png', alt: '布滿星光與幾何圖案的聖誕村廣場' },
 ];
 
 const QUESTIONS: Question[][] = [
