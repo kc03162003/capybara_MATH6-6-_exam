@@ -1,0 +1,169 @@
+'use client';
+
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, BookOpen, Check, Clock3, Heart, Pause, RotateCcw, Snowflake, Star, Target, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Progress } from '@/components/ui/progress';
+
+type Mode = 'learn' | 'practice' | 'challenge';
+type Phase = 'map' | 'briefing' | 'calculate' | 'hunt' | 'result';
+type Question = { prompt: string; answer: number; unit: string; formula: string; hint: string; values: string };
+
+const MODES: Record<Mode, { name: string; ribbon: string; desc: string; color: string }> = {
+  learn: { name: '學習模式', ribbon: '慢慢想，學會方法', desc: '選出公式，再用紙筆完成計算。找答案時有 12 秒。', color: '#3f8b67' },
+  practice: { name: '熟練模式', ribbon: '減少提示，建立流暢度', desc: '保留關鍵提示，找答案時有 9 秒。', color: '#c38328' },
+  challenge: { name: '挑戰模式', ribbon: '80 秒連續出擊', desc: '先給短暫思考時間，再高速找出答案。', color: '#ba4b43' },
+};
+
+const LEVELS = [
+  { id: 1, name: '圓圓松林', grid: 3, focus: '圓周長・圓面積', scene: '松林雪丘' },
+  { id: 2, name: '扇形禮物工坊', grid: 4, focus: '弧長・扇形面積', scene: '薑餅工坊' },
+  { id: 3, name: '星光幾何廣場', grid: 5, focus: '扇形周長・綜合題', scene: '星光廣場' },
+];
+
+const QUESTIONS: Question[][] = [
+  [
+    { prompt: '直徑 10 公分的圓，圓周長約是多少？', answer: 31.4, unit: '公分', formula: '直徑 × 3.14', hint: '圓周長＝直徑×3.14', values: 'd = 10 cm' },
+    { prompt: '半徑 6 公分的圓，面積約是多少？', answer: 113.04, unit: '平方公分', formula: '半徑 × 半徑 × 3.14', hint: '面積要記得半徑平方', values: 'r = 6 cm' },
+    { prompt: '圓周長是 62.8 公分，直徑是多少？', answer: 20, unit: '公分', formula: '圓周長 ÷ 3.14', hint: '用圓周長反推直徑', values: 'C = 62.8 cm' },
+  ],
+  [
+    { prompt: '半徑 10 公分、圓心角 90° 的扇形，面積約是多少？', answer: 78.5, unit: '平方公分', formula: '半徑² × 3.14 × 90/360', hint: '90° 是整個圓的 1/4', values: 'r = 10 cm　θ = 90°' },
+    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，弧長約是多少？', answer: 25.12, unit: '公尺', formula: '半徑 × 2 × 3.14 × 120/360', hint: '弧長＝圓周長×角度比例', values: 'r = 12 m　θ = 120°' },
+    { prompt: '半徑 8 公分、圓心角 45° 的扇形，面積約是多少？', answer: 25.12, unit: '平方公分', formula: '半徑² × 3.14 × 45/360', hint: '45° 是整個圓的 1/8', values: 'r = 8 cm　θ = 45°' },
+  ],
+  [
+    { prompt: '半徑 12 公尺、圓心角 120° 的扇形，周長約是多少？', answer: 49.12, unit: '公尺', formula: '弧長 ＋ 半徑 × 2', hint: '扇形周長還有兩條半徑', values: 'r = 12 m　θ = 120°' },
+    { prompt: '半徑 20 公分、圓心角 270° 的扇形，面積約是多少？', answer: 942, unit: '平方公分', formula: '半徑² × 3.14 × 270/360', hint: '270° 是整個圓的 3/4', values: 'r = 20 cm　θ = 270°' },
+    { prompt: '一個 1/8 圓的扇形，半徑 10 公尺，面積約是多少？', answer: 39.25, unit: '平方公尺', formula: '半徑² × 3.14 × 1/8', hint: '先算整圓面積，再取 1/8', values: 'r = 10 m　1/8 圓' },
+  ],
+];
+
+const formulaOptions = QUESTIONS.flat().map(q => q.formula);
+const formatAnswer = (n: number) => Number.isInteger(n) ? String(n) : String(n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''));
+
+export default function Home() {
+  const [phase, setPhase] = useState<Phase>('map');
+  const [mode, setMode] = useState<Mode>('learn');
+  const [level, setLevel] = useState(1);
+  const [questionIndex, setQuestionIndex] = useState(0);
+  const [score, setScore] = useState(0);
+  const [hearts, setHearts] = useState(5);
+  const [combo, setCombo] = useState(0);
+  const [time, setTime] = useState(80);
+  const [huntTime, setHuntTime] = useState(12);
+  const [selectedFormula, setSelectedFormula] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [hitIndex, setHitIndex] = useState<number | null>(null);
+  const [showHelp, setShowHelp] = useState(true);
+
+  const levelData = LEVELS[level - 1];
+  const question = QUESTIONS[level - 1][questionIndex % QUESTIONS[level - 1].length];
+  const target = mode === 'learn' ? 5 : mode === 'practice' ? 8 : 10;
+  const searchLimit = mode === 'learn' ? 12 : mode === 'practice' ? 9 : 7;
+
+  const answers = useMemo(() => {
+    const a = question.answer;
+    const distractors = [a * 2, a / 2, a + level * 3.14, Math.max(1, a - level * 3.14), a * 4]
+      .map(v => Number(formatAnswer(v))).filter(v => v !== a);
+    const count = Math.min(levelData.grid + 1, 6);
+    return [a, ...[...new Set(distractors)].slice(0, count - 1)].sort(() => Math.random() - .5);
+  }, [question, level, levelData.grid, questionIndex]);
+
+  const formulaChoices = useMemo(() => [question.formula, ...formulaOptions.filter(f => f !== question.formula).sort(() => Math.random() - .5).slice(0, 2)].sort(() => Math.random() - .5), [question]);
+
+  const activeHoles = useMemo(() => Array.from({ length: levelData.grid ** 2 }, (_, i) => i).sort(() => Math.random() - .5).slice(0, answers.length), [answers, levelData.grid]);
+
+  const resetGame = useCallback(() => {
+    setQuestionIndex(0); setScore(0); setHearts(5); setCombo(0); setTime(80);
+    setSelectedFormula(''); setFeedback(''); setHitIndex(null); setShowHelp(false); setPhase('briefing');
+  }, []);
+
+  useEffect(() => {
+    if (phase !== 'hunt') return;
+    const tick = window.setInterval(() => {
+      setHuntTime(t => {
+        if (t <= 1) { setFeedback('卡皮巴拉躲回去了，再確認一次答案！'); setPhase('calculate'); return searchLimit; }
+        return t - 1;
+      });
+    }, 1000);
+    return () => clearInterval(tick);
+  }, [phase, searchLimit]);
+
+  useEffect(() => {
+    if (mode !== 'challenge' || (phase !== 'calculate' && phase !== 'hunt')) return;
+    const tick = window.setInterval(() => setTime(t => {
+      if (t <= 1) { setPhase('result'); return 0; }
+      return t - 1;
+    }), 1000);
+    return () => clearInterval(tick);
+  }, [mode, phase]);
+
+  useEffect(() => {
+    const context = (document as Document & { modelContext?: { registerTool: (tool: unknown, options?: { signal?: AbortSignal }) => void | Promise<void> } }).modelContext;
+    if (!context?.registerTool) return;
+    const lifecycle = new AbortController();
+    void Promise.resolve(context.registerTool({
+      name: 'start_math_game', title: '開始數學敲敲樂',
+      description: '選擇關卡與訓練模式，並在畫面上開始一局遊戲。',
+      inputSchema: { type: 'object', properties: { level: { type: 'integer', minimum: 1, maximum: 3 }, mode: { type: 'string', enum: ['learn', 'practice', 'challenge'] } }, required: ['level', 'mode'], additionalProperties: false },
+      annotations: { readOnlyHint: false, untrustedContentHint: false },
+      execute(input: unknown) {
+        const data = input as { level?: number; mode?: Mode };
+        if (![1, 2, 3].includes(data.level ?? 0) || !data.mode || !['learn', 'practice', 'challenge'].includes(data.mode)) throw new Error('level 或 mode 無效');
+        setLevel(data.level!); setMode(data.mode); setQuestionIndex(0); setScore(0); setHearts(5); setCombo(0); setTime(80); setSelectedFormula(''); setFeedback(''); setHitIndex(null); setShowHelp(false); setPhase('briefing');
+        return { status: 'ready', level: data.level, mode: data.mode };
+      },
+    }, { signal: lifecycle.signal })).catch(() => undefined);
+    return () => lifecycle.abort();
+  }, []);
+
+  const startHunt = () => {
+    if (mode === 'learn' && selectedFormula !== question.formula) { setFeedback('先看看水豚博士的提示，再選一次公式。'); return; }
+    setFeedback('找到你算出的答案！'); setHuntTime(searchLimit); setHitIndex(null); setPhase('hunt');
+  };
+
+  const chooseAnswer = (value: number, hole: number) => {
+    if (value === question.answer) {
+      const next = score + 1; setScore(next); setCombo(c => c + 1); setFeedback('答對了！雪花連擊＋1');
+      if (next >= target) { window.setTimeout(() => setPhase('result'), 650); return; }
+      window.setTimeout(() => { setQuestionIndex(i => i + 1); setSelectedFormula(''); setFeedback('先用紙筆算一算'); setPhase('calculate'); }, 650);
+    } else {
+      const next = hearts - 1; setHearts(next); setCombo(0); setHitIndex(hole); setFeedback(`再檢查一次：${question.hint}`);
+      if (next <= 0) window.setTimeout(() => setPhase('result'), 850);
+    }
+  };
+
+  return <main className="game-shell">
+    <div className="snow" aria-hidden="true" />
+    {phase === 'map' ? <section className="map-screen">
+      <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="star-total"><Star fill="currentColor" /> 0 / 9</div></header>
+      <div className="map-stage" style={{ backgroundImage: "url('/assets/world-map.webp')" }}><div className="map-frost" />
+        <aside className="professor-card"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>先用紙筆想清楚，再敲出正確答案！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside>
+        <div className="level-path">{LEVELS.map(l => <button key={l.id} className={`level-marker marker-${l.id} ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)}><span>{l.id}</span><b>{l.name}</b><small>{l.grid}×{l.grid}・{l.focus}</small></button>)}</div>
+      </div>
+      <section className="mode-dock"><div className="mode-copy"><span>選擇訓練方式</span><h2>{levelData.name}</h2><p>{levelData.focus}</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><Button className="primary-cta" onClick={resetGame}>前往任務 <Target /></Button></section>
+    </section> : <section className="play-screen">
+      <header className="play-header"><Button variant="outline" size="icon-lg" onClick={() => setPhase('map')} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>第 {level} 關・{MODES[mode].name}</span><b>{levelData.name}</b></div><div className="hud"><span className="hearts">{[0,1,2,3,4].map(i => <Heart key={i} fill={i < hearts ? 'currentColor' : 'transparent'} className={i < hearts ? '' : 'lost'} />)}</span><span><Clock3 /> {mode === 'challenge' ? time : huntTime}</span><span><Target /> {score}/{target}</span><span className="combo">×{Math.max(1, combo)}</span><Button variant="outline" size="icon-sm"><Pause /></Button></div></header>
+      {phase === 'briefing' && <Briefing mode={mode} level={levelData} onStart={() => setPhase('calculate')} onBack={() => setPhase('map')} />}
+      {(phase === 'calculate' || phase === 'hunt') && <div className="game-layout"><aside className="question-panel"><div className="question-number">題目 {score + 1} / {target}</div><div className="geometry-figure"><div className="sector" /><span>{question.values}</span></div><h2>{question.prompt}</h2><div className="paper-note"><span>紙筆計算區</span><p>把算式寫在紙上，算完再出擊。</p></div>
+        {mode === 'learn' && <div className="formula-picker"><b>先選出正確公式</b>{formulaChoices.map(f => <button key={f} className={selectedFormula === f ? 'chosen' : ''} onClick={() => setSelectedFormula(f)}>{selectedFormula === f && <Check />} {f}</button>)}</div>}
+        {mode === 'practice' && <div className="hint-card"><Snowflake /> 關鍵提示：{question.hint}</div>}{mode === 'challenge' && <div className="hint-card challenge-note"><Clock3 /> 先算好答案，再打開洞口！</div>}{phase === 'calculate' && <Button className="ready-button" onClick={startHunt}>我算好了，開始找答案！</Button>}</aside>
+        <section className="arena-panel"><div className="arena-top"><div><span>{levelData.scene}</span><b>{levelData.grid} × {levelData.grid} 雪洞</b></div><div className="hunt-clock"><Clock3 /> {phase === 'hunt' ? `${huntTime} 秒` : '等待出擊'}</div></div><div className={`hole-grid grid-${levelData.grid}`}>{Array.from({ length: levelData.grid ** 2 }, (_, hole) => { const idx = activeHoles.indexOf(hole); const value = answers[idx]; const active = phase === 'hunt' && idx >= 0; return <button key={hole} className={`snow-hole ${active ? 'active' : ''} ${hitIndex === hole ? 'hit' : ''}`} onClick={() => active && chooseAnswer(value, hole)} disabled={!active}><span className="garland" />{active && <span className="capy"><img src={hitIndex === hole ? '/assets/capy-hit.webp' : '/assets/capy-normal.webp'} alt="卡皮巴拉" /><b>{formatAnswer(value)}</b></span>}</button>; })}</div><div className={`feedback ${feedback.includes('答對') ? 'good' : ''}`}>{feedback || '準備好了嗎？'}</div><Progress value={(score / target) * 100} /></section></div>}
+      {phase === 'result' && <Result won={score >= target} score={score} target={target} hearts={hearts} onRetry={resetGame} onMap={() => setPhase('map')} />}
+    </section>}
+    {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} />}
+  </main>;
+}
+
+function Briefing({ mode, level, onStart, onBack }: { mode: Mode; level: typeof LEVELS[number]; onStart: () => void; onBack: () => void }) {
+  return <div className="briefing"><img src="/assets/professor.webp" alt="水豚博士" /><div className="speech"><span>{MODES[mode].name}</span><h2>{level.name}任務說明</h2><p>{MODES[mode].desc}</p><ol><li>先看題目，辨認半徑、直徑或圓心角。</li><li>在紙上寫下公式並完成計算。</li><li>按下準備完成，快速敲出正確答案。</li></ol><div><Button variant="outline" onClick={onBack}>稍後再來</Button><Button className="ready-button" onClick={onStart}>開始任務</Button></div></div></div>;
+}
+
+function Result({ won, score, target, hearts, onRetry, onMap }: { won: boolean; score: number; target: number; hearts: number; onRetry: () => void; onMap: () => void }) {
+  return <div className="result-screen"><div className="result-card"><img src={won ? '/assets/capy-happy.webp' : '/assets/capy-hit.webp'} alt={won ? '開心的卡皮巴拉' : '雙手摀頭的卡皮巴拉'} /><span>{won ? '任務完成！' : '再試一次！'}</span><h2>{won ? '聖誕星光被你點亮了' : '水豚博士幫你保留了進度'}</h2><div className="result-stars">{[0,1,2].map(i => <Star key={i} fill={won && i < Math.max(1, Math.ceil(hearts / 2)) ? 'currentColor' : 'transparent'} />)}</div><p>答對 {score} / {target} 題</p><div className="result-actions"><Button variant="outline" onClick={onMap}><ArrowLeft /> 回主地圖</Button><Button className="ready-button" onClick={onRetry}><RotateCcw /> 再玩一次</Button></div></div></div>;
+}
+
+function HelpOverlay({ onClose }: { onClose: () => void }) {
+  return <div className="overlay" role="dialog" aria-modal="true"><div className="help-card"><Button variant="ghost" size="icon" className="close" onClick={onClose}><X /></Button><img src="/assets/professor.webp" alt="水豚博士" /><span className="eyebrow">水豚博士的小提醒</span><h2>計算不搶快，出擊才刺激！</h2><div className="help-steps"><div><b>1</b><span>讀題目</span><p>辨認半徑、直徑與圓心角。</p></div><div><b>2</b><span>紙筆計算</span><p>把公式和計算寫在紙上。</p></div><div><b>3</b><span>敲答案</span><p>準備完成後，快速找到答案。</p></div></div><Button className="primary-cta" onClick={onClose}>我知道了！</Button></div></div>;
+}
