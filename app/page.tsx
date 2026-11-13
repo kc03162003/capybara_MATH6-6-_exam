@@ -337,6 +337,7 @@ export default function Home() {
 
   return <main className="game-shell" onPointerDown={unlockAudio}>
     <audio ref={audioRef} loop preload="auto" />
+    {(showIntro || showFinale) && !audioUnlocked && <button type="button" className="movie-audio-start" onClick={unlockAudio}><Volume2 /> 點我開啟影片音樂</button>}
     <div className="snow" aria-hidden="true" />
     {phase === 'map' ? <section className="map-screen home-screen">
       <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="map-actions"><Button variant="outline" onClick={() => setShowIntro(true)}><BookOpen /> 重看片頭</Button>{wrongItems.length > 0 && <Button variant="outline" onClick={() => { setReviewIndex(0); setReviewStreak(0); setReviewFeedback(''); setPhase('review'); }}><House /> 錯題小雪屋 <b>{wrongItems.length}</b></Button>}{completedLevels.length === 3 && <Button variant="outline" onClick={() => setShowFinale(true)}><Star /> 重播過關影片</Button>}<Button variant="outline" onClick={() => setPhase('certificate')} title={certificateReady ? '查看正式過關證書' : '先預覽證書樣式；達成條件後才能列印'}><Award /> {certificateReady ? '過關證書' : '預覽證書'}</Button><div className="star-total"><Star fill="currentColor" /> {completedLevels.length} / 3</div></div></header>
