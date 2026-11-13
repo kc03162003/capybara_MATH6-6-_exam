@@ -48,6 +48,15 @@ const MUSIC = {
   plaza: '/sound/winter-playtime-bells.mp3',
   challenge: '/sound/capybara-sleigh-ride.mp3',
 } as const;
+const SFX = {
+  swing: '/sound/hammer-swing.mp3',
+  hit: '/sound/hammer-hit.mp3',
+  correct: '/sound/answer-correct.mp3',
+  cry: '/sound/capybara-cute-cry.mp3',
+  pop: '/sound/capybara-pop.mp3',
+  warning: '/sound/countdown-warning.mp3',
+  clear: '/sound/level-clear-cheer.mp3',
+} as const;
 const formulaOptions = QUESTIONS.flat().map(q => q.formula);
 const formatAnswer = (n: number) => Number.isInteger(n) ? String(n) : String(n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''));
 export default function Home() {
@@ -92,6 +101,13 @@ export default function Home() {
     void audio.play().catch(() => undefined);
   }, [audioUnlocked, musicTrack, musicMuted, musicVolume]);
 
+  const playSfx = useCallback((src: string, gain = 1) => {
+    if (musicMuted) return;
+    const sound = new Audio(src);
+    sound.volume = Math.min(1, Math.max(.08, musicVolume * gain));
+    void sound.play().catch(() => undefined);
+  }, [musicMuted, musicVolume]);
+
   useEffect(() => {
     const savedVolume = window.localStorage.getItem('capybara-music-volume');
     const savedMuted = window.localStorage.getItem('capybara-music-muted');
@@ -133,6 +149,18 @@ export default function Home() {
     }, 45);
     return () => { if (fadeTimerRef.current !== null) window.clearInterval(fadeTimerRef.current); };
   }, [musicTrack, audioUnlocked, musicMuted, musicVolume]);
+
+  useEffect(() => {
+    if (phase === 'hunt') playSfx(SFX.pop, .7);
+  }, [phase, questionIndex, playSfx]);
+
+  useEffect(() => {
+    if (phase === 'hunt' && mode !== 'learn' && huntTime === 3) playSfx(SFX.warning, .8);
+  }, [phase, mode, huntTime, playSfx]);
+
+  useEffect(() => {
+    if (phase === 'result' && score >= target) playSfx(SFX.clear, 1.15);
+  }, [phase, score, target, playSfx]);
 
   const answerChoices = useMemo(() => {
     const count = mode === 'challenge' ? 4 : 3;
@@ -191,10 +219,14 @@ export default function Home() {
 
   const chooseAnswer = (value: number | string, hole: number) => {
     const isCorrect = level === 1 ? value === question.formula : value === question.answer;
+    playSfx(SFX.swing, 1.05);
+    window.setTimeout(() => playSfx(SFX.hit, .9), 90);
     if (isCorrect) {
+      window.setTimeout(() => playSfx(SFX.correct, 1.05), 180);
       const next = score + 1; setScore(next); setCombo(c => c + 1); setCorrectHit(hole); setFeedback('答對了！卡皮巴拉開心跳起來！');
       window.setTimeout(() => setPhase('explain'), 700);
     } else {
+      window.setTimeout(() => playSfx(SFX.cry, .9), 170);
       const next = hearts - 1; setHearts(next); setCombo(0); setHitIndex(hole); setFeedback(`再檢查一次：${question.hint}`);
       if (next <= 0) window.setTimeout(() => setPhase('result'), 850); else window.setTimeout(() => setShowWrongHint(true), 450);
     }
@@ -226,10 +258,10 @@ export default function Home() {
     </section>}
     {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} />}
     {showWrongHint && <WrongHint hint={question.hint} onClose={() => { setShowWrongHint(false); setHitIndex(null); setHuntTime(searchLimit); setFeedback('再看一次題目，找出正確公式！'); }} />}
-    <div className="audio-controls" aria-label="背景音樂控制">
+    <div className="audio-controls" aria-label="遊戲聲音控制">
       <Music aria-hidden="true" />
-      <button type="button" onClick={() => setMusicMuted(v => !v)} aria-label={musicMuted ? '開啟背景音樂' : '關閉背景音樂'}>{musicMuted ? <VolumeX /> : <Volume2 />}</button>
-      <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={e => { setMusicVolume(Number(e.target.value)); setMusicMuted(false); }} aria-label="背景音樂音量" />
+      <button type="button" onClick={() => setMusicMuted(v => !v)} aria-label={musicMuted ? '開啟遊戲聲音' : '關閉遊戲聲音'}>{musicMuted ? <VolumeX /> : <Volume2 />}</button>
+      <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={e => { setMusicVolume(Number(e.target.value)); setMusicMuted(false); }} aria-label="遊戲聲音音量" />
     </div>
   </main>;
 }
