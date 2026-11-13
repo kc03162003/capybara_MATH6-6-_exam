@@ -81,6 +81,7 @@ export default function Home() {
   const [audioUnlocked, setAudioUnlocked] = useState(false);
   const [wrongItems, setWrongItems] = useState<WrongItem[]>([]);
   const [completedLevels, setCompletedLevels] = useState<number[]>([]);
+  const [awakenedLevels, setAwakenedLevels] = useState<number[]>([]);
   const [reviewIndex, setReviewIndex] = useState(0);
   const [reviewFeedback, setReviewFeedback] = useState('');
   const [reviewStreak, setReviewStreak] = useState(0);
@@ -138,7 +139,9 @@ export default function Home() {
   useEffect(() => {
     try {
       setWrongItems(JSON.parse(window.localStorage.getItem('capybara-wrong-items') || '[]'));
-      setCompletedLevels(JSON.parse(window.localStorage.getItem('capybara-completed-levels') || '[]'));
+      const savedCompleted = JSON.parse(window.localStorage.getItem('capybara-completed-levels') || '[]');
+      setCompletedLevels(savedCompleted);
+      setAwakenedLevels(JSON.parse(window.localStorage.getItem('capybara-awakened-levels') || JSON.stringify(savedCompleted)));
       setStudentName(window.localStorage.getItem('capybara-student-name') || '');
     } catch { /* ignore damaged local progress */ }
     setProgressLoaded(true);
@@ -148,8 +151,9 @@ export default function Home() {
     if (!progressLoaded) return;
     window.localStorage.setItem('capybara-wrong-items', JSON.stringify(wrongItems));
     window.localStorage.setItem('capybara-completed-levels', JSON.stringify(completedLevels));
+    window.localStorage.setItem('capybara-awakened-levels', JSON.stringify(awakenedLevels));
     window.localStorage.setItem('capybara-student-name', studentName);
-  }, [wrongItems, completedLevels, studentName, progressLoaded]);
+  }, [wrongItems, completedLevels, awakenedLevels, studentName, progressLoaded]);
 
   useEffect(() => {
     window.localStorage.setItem('capybara-music-volume', String(musicVolume));
@@ -197,6 +201,7 @@ export default function Home() {
   useEffect(() => {
     if (phase === 'result' && score >= target) {
       playSfx(SFX.clear, 1.15);
+      setAwakenedLevels(items => items.includes(level) ? items : [...items, level].sort());
       if (mode !== 'learn') setCompletedLevels(items => items.includes(level) ? items : [...items, level].sort());
     }
   }, [phase, score, target, playSfx, mode, level]);
@@ -301,9 +306,11 @@ export default function Home() {
     <div className="snow" aria-hidden="true" />
     {phase === 'map' ? <section className="map-screen home-screen">
       <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="map-actions">{wrongItems.length > 0 && <Button variant="outline" onClick={() => { setReviewIndex(0); setReviewStreak(0); setReviewFeedback(''); setPhase('review'); }}><House /> 錯題小雪屋 <b>{wrongItems.length}</b></Button>}<Button variant="outline" disabled={!certificateReady} onClick={() => setPhase('certificate')} title={certificateReady ? '查看過關證書' : '通過三關熟練／挑戰模式並完成所有錯題訂正後解鎖'}><Award /> 過關證書</Button><div className="star-total"><Star fill="currentColor" /> {completedLevels.length} / 3</div></div></header>
-      <div className="forest-map-stage" style={{ backgroundImage: "url('/assets/forest-world-map-v2.png')" }}>
+      <div className={`forest-map-stage ${awakenedLevels.length === 3 ? 'village-celebration' : ''}`} style={{ backgroundImage: "url('/assets/forest-world-map-v2.png')" }}>
         <aside className="professor-card map-professor"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>沿著雪地小路，挑選今天的公式任務！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside>
-        <div className="level-path forest-regions">{LEVELS.map(l => <button key={l.id} className={`level-marker marker-${l.id} ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)} aria-pressed={level === l.id}><span>{l.id}</span><b>{l.name}</b><small>{l.grid}×{l.grid}・{l.focus}</small></button>)}</div>
+        <div className="map-progress-effects" aria-hidden="true">{awakenedLevels.includes(1) && <div className="region-awake awake-1"><span>✦　🎄　✦</span><b>松林燈火點亮</b></div>}{awakenedLevels.includes(2) && <div className="region-awake awake-2"><span>🎁　✦　🎀</span><b>工坊開始運轉</b></div>}{awakenedLevels.includes(3) && <div className="region-awake awake-3"><span>★　✨　★</span><b>星光廣場甦醒</b></div>}</div>
+        {awakenedLevels.length === 3 && <div className="village-clear-banner"><Star fill="currentColor" /> 三區全部甦醒・聖誕慶典開始！ <Star fill="currentColor" /></div>}
+        <div className="level-path forest-regions">{LEVELS.map(l => { const awakened = awakenedLevels.includes(l.id); const mastered = completedLevels.includes(l.id); return <button key={l.id} className={`level-marker marker-${l.id} ${level === l.id ? 'selected' : ''} ${awakened ? 'completed' : ''}`} onClick={() => setLevel(l.id)} aria-pressed={level === l.id}><span>{awakened ? '✓' : l.id}</span><b>{l.name}</b><small>{awakened ? (mastered ? '正式過關・區域已甦醒' : '學習完成・區域已甦醒') : `${l.grid}×${l.grid}・${l.focus}`}</small>{awakened && <em>{mastered ? '過關' : '點亮'}</em>}</button>; })}</div>
         {wrongItems.length > 0 && <button className="wrong-hut-marker" onClick={() => { setReviewIndex(0); setReviewStreak(0); setReviewFeedback(''); setPhase('review'); }}><img src="/assets/wrong-answer-training-cabin.png" alt="隱藏在積雪森林裡、閃著金光的錯題修煉小木屋" /><span className="hut-sparkles" aria-hidden="true">✦　✧　✦</span><span className="hut-label"><b><House /> 錯題小雪屋</b><small>深山修煉中・還有 {wrongItems.length} 題</small></span></button>}
       </div>
       <section className="mode-dock"><div className="mode-copy"><span>目前選擇</span><h2>第 {level} 關・{levelData.name}</h2><p>{levelData.focus}</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><label className="player-name"><span>冒險者姓名</span><input value={studentName} onChange={e => setStudentName(e.target.value)} placeholder="輸入姓名" maxLength={20} /><small>證書會自動帶入</small></label><Button className="primary-cta" onClick={resetGame}>開始第 {level} 關 <Target /></Button></section>
