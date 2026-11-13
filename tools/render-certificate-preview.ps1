@@ -84,7 +84,7 @@ for ($i = 0; $i -lt 3; $i++) {
   $format.Dispose()
 }
 
-Draw-CenteredText '勇者認證標準：三關皆以熟練或挑戰模式過關，並在錯題小雪屋完成全部訂正。' ([Drawing.Font]::new('Microsoft JhengHei', 12)) $brown 670 32
+Draw-CenteredText '勇者認證標準：三關皆以熟練或挑戰模式過關，並連續答對兩道不同錯題、完成全部訂正。' ([Drawing.Font]::new('Microsoft JhengHei', 12)) $brown 670 32
 Draw-CenteredText '完成日期：2026年11月13日　　　　　　　　　勇者證書編號：CM-20261113-123' ([Drawing.Font]::new('Microsoft JhengHei', 13, [Drawing.FontStyle]::Bold)) $darkGold 763 35
 Draw-CenteredText '❄　聖誕數學冒險任務完成！　❄' ([Drawing.Font]::new('Microsoft JhengHei', 13, [Drawing.FontStyle]::Bold)) $green 806 30
 
