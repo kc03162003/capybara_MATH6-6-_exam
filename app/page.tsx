@@ -146,6 +146,9 @@ export default function Home() {
       setAwakenedLevels(JSON.parse(window.localStorage.getItem('capybara-awakened-levels') || JSON.stringify(savedCompleted)));
       setStudentName(window.localStorage.getItem('capybara-student-name') || '');
       setFinaleSeen(window.localStorage.getItem('capybara-finale-seen') === 'true');
+      const preview = new URLSearchParams(window.location.search).get('preview');
+      if (preview === 'certificate') setPhase('certificate');
+      if (preview === 'finale') setShowFinale(true);
     } catch { /* ignore damaged local progress */ }
     setProgressLoaded(true);
   }, []);
