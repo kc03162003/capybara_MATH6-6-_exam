@@ -99,13 +99,14 @@ export default function Home() {
   const searchLimit = mode === 'learn' ? 0 : mode === 'practice' ? 20 : 6;
   const musicTrack = useMemo(() => {
     if (showIntro) return MUSIC.map;
+    if (showFinale) return MUSIC.challenge;
     if (phase === 'review') return MUSIC.review;
     if (phase === 'certificate') return MUSIC.challenge;
     if (phase === 'map' || phase === 'briefing' || phase === 'explain') return MUSIC.map;
     if (phase === 'result' || mode === 'challenge') return MUSIC.challenge;
     if (level === 1) return mode === 'learn' ? MUSIC.pineLearn : MUSIC.pinePractice;
     return level === 2 ? MUSIC.workshop : MUSIC.plaza;
-  }, [phase, mode, level, showIntro]);
+  }, [phase, mode, level, showIntro, showFinale]);
   const certificateReady = completedLevels.length === 3 && wrongItems.length === 0;
   const reviewItem = wrongItems.length ? wrongItems[reviewIndex % wrongItems.length] : null;
   const reviewQuestion = reviewItem ? QUESTIONS[reviewItem.level - 1][reviewItem.questionIndex] : null;
