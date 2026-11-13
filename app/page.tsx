@@ -1,13 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, BookOpen, Clock3, Heart, Music, Pause, RotateCcw, Snowflake, Star, Target, Volume2, VolumeX, X } from 'lucide-react';
+import { ArrowLeft, Award, BookOpen, CheckCircle2, Clock3, Heart, House, Music, Pause, Printer, RotateCcw, Snowflake, Star, Target, Volume2, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 
 type Mode = 'learn' | 'practice' | 'challenge';
-type Phase = 'map' | 'briefing' | 'calculate' | 'hunt' | 'explain' | 'result';
+type Phase = 'map' | 'briefing' | 'calculate' | 'hunt' | 'explain' | 'result' | 'review' | 'certificate';
 type Question = { prompt: string; answer: number; unit: string; formula: string; hint: string; values: string; shape: 'circle' | 'sector'; angle?: number };
+type WrongItem = { key: string; level: number; questionIndex: number; correctStreak: number };
 
 const MODES: Record<Mode, { name: string; ribbon: string; desc: string; color: string }> = {
   learn: { name: '學習模式', ribbon: '看提示，找出答案', desc: '不限時間，跟著提示找出舉著正確答案牌的卡皮巴拉。', color: '#3f8b67' },
@@ -47,6 +48,7 @@ const MUSIC = {
   workshop: '/sound/the-clockwork-workshop.mp3',
   plaza: '/sound/winter-playtime-bells.mp3',
   challenge: '/sound/capybara-sleigh-ride.mp3',
+  review: '/sound/cocoa-and-counting.mp3',
 } as const;
 const SFX = {
   swing: '/sound/hammer-swing.mp3',
@@ -77,6 +79,12 @@ export default function Home() {
   const [musicMuted, setMusicMuted] = useState(false);
   const [musicVolume, setMusicVolume] = useState(.35);
   const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const [wrongItems, setWrongItems] = useState<WrongItem[]>([]);
+  const [completedLevels, setCompletedLevels] = useState<number[]>([]);
+  const [reviewIndex, setReviewIndex] = useState(0);
+  const [reviewFeedback, setReviewFeedback] = useState('');
+  const [studentName, setStudentName] = useState('');
+  const [progressLoaded, setProgressLoaded] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const fadeTimerRef = useRef<number | null>(null);
 
@@ -85,11 +93,22 @@ export default function Home() {
   const target = mode === 'learn' ? 5 : mode === 'practice' ? 8 : 10;
   const searchLimit = mode === 'learn' ? 0 : level === 2 ? 20 : mode === 'practice' ? 7 : 5;
   const musicTrack = useMemo(() => {
+    if (phase === 'review') return MUSIC.review;
+    if (phase === 'certificate') return MUSIC.challenge;
     if (phase === 'map' || phase === 'briefing' || phase === 'explain') return MUSIC.map;
     if (phase === 'result' || mode === 'challenge') return MUSIC.challenge;
     if (level === 1) return mode === 'learn' ? MUSIC.pineLearn : MUSIC.pinePractice;
     return level === 2 ? MUSIC.workshop : MUSIC.plaza;
   }, [phase, mode, level]);
+  const certificateReady = completedLevels.length === 3 && wrongItems.length === 0;
+  const reviewItem = wrongItems.length ? wrongItems[reviewIndex % wrongItems.length] : null;
+  const reviewQuestion = reviewItem ? QUESTIONS[reviewItem.level - 1][reviewItem.questionIndex] : null;
+  const reviewChoices = useMemo(() => {
+    if (!reviewItem || !reviewQuestion) return [];
+    if (reviewItem.level === 1) return [reviewQuestion.formula, ...formulaOptions.filter(f => f !== reviewQuestion.formula).slice(0, 3)].sort(() => Math.random() - .5);
+    const a = reviewQuestion.answer;
+    return [a, ...[a * 2, a / 2, a + reviewItem.level * 3.14].map(v => Number(formatAnswer(v)))].sort(() => Math.random() - .5);
+  }, [reviewItem?.key, reviewQuestion]);
 
   const unlockAudio = useCallback(() => {
     if (audioUnlocked) return;
@@ -114,6 +133,22 @@ export default function Home() {
     if (savedVolume !== null) setMusicVolume(Math.min(1, Math.max(0, Number(savedVolume))));
     if (savedMuted !== null) setMusicMuted(savedMuted === 'true');
   }, []);
+
+  useEffect(() => {
+    try {
+      setWrongItems(JSON.parse(window.localStorage.getItem('capybara-wrong-items') || '[]'));
+      setCompletedLevels(JSON.parse(window.localStorage.getItem('capybara-completed-levels') || '[]'));
+      setStudentName(window.localStorage.getItem('capybara-student-name') || '');
+    } catch { /* ignore damaged local progress */ }
+    setProgressLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!progressLoaded) return;
+    window.localStorage.setItem('capybara-wrong-items', JSON.stringify(wrongItems));
+    window.localStorage.setItem('capybara-completed-levels', JSON.stringify(completedLevels));
+    window.localStorage.setItem('capybara-student-name', studentName);
+  }, [wrongItems, completedLevels, studentName, progressLoaded]);
 
   useEffect(() => {
     window.localStorage.setItem('capybara-music-volume', String(musicVolume));
@@ -159,8 +194,11 @@ export default function Home() {
   }, [phase, mode, huntTime, playSfx]);
 
   useEffect(() => {
-    if (phase === 'result' && score >= target) playSfx(SFX.clear, 1.15);
-  }, [phase, score, target, playSfx]);
+    if (phase === 'result' && score >= target) {
+      playSfx(SFX.clear, 1.15);
+      if (mode !== 'learn') setCompletedLevels(items => items.includes(level) ? items : [...items, level].sort());
+    }
+  }, [phase, score, target, playSfx, mode, level]);
 
   const answerChoices = useMemo(() => {
     const count = mode === 'challenge' ? 4 : 3;
@@ -227,6 +265,8 @@ export default function Home() {
       window.setTimeout(() => setPhase('explain'), 700);
     } else {
       window.setTimeout(() => playSfx(SFX.cry, .9), 170);
+      const wrongKey = `${level}-${questionIndex % QUESTIONS[level - 1].length}`;
+      setWrongItems(items => items.some(item => item.key === wrongKey) ? items : [...items, { key: wrongKey, level, questionIndex: questionIndex % QUESTIONS[level - 1].length, correctStreak: 0 }]);
       const next = hearts - 1; setHearts(next); setCombo(0); setHitIndex(hole); setFeedback(`再檢查一次：${question.hint}`);
       if (next <= 0) window.setTimeout(() => setPhase('result'), 850); else window.setTimeout(() => setShowWrongHint(true), 450);
     }
@@ -237,17 +277,34 @@ export default function Home() {
     setQuestionIndex(i => i + 1); setHitIndex(null); setCorrectHit(null); setHuntTime(searchLimit); setFeedback(level === 1 ? '看題目，敲出正確公式！' : '看題目，敲出正確答案！'); setPhase('hunt');
   };
 
+  const answerReview = (value: number | string) => {
+    if (!reviewItem || !reviewQuestion || reviewFeedback) return;
+    const correct = reviewItem.level === 1 ? value === reviewQuestion.formula : value === reviewQuestion.answer;
+    playSfx(SFX.swing, .8);
+    window.setTimeout(() => playSfx(correct ? SFX.correct : SFX.cry, .9), 100);
+    if (!correct) {
+      setWrongItems(items => items.map(item => item.key === reviewItem.key ? { ...item, correctStreak: 0 } : item));
+      setReviewFeedback(`再想想：${reviewQuestion.hint}`);
+      window.setTimeout(() => setReviewFeedback(''), 1400);
+      return;
+    }
+    const mastered = reviewItem.correctStreak + 1 >= 2;
+    setReviewFeedback(mastered ? '訂正完成！這題已移出錯題集。' : '答對一次！再答對一次就完成訂正。');
+    setWrongItems(items => mastered ? items.filter(item => item.key !== reviewItem.key) : items.map(item => item.key === reviewItem.key ? { ...item, correctStreak: item.correctStreak + 1 } : item));
+    window.setTimeout(() => { setReviewFeedback(''); setReviewIndex(i => i + 1); }, 1100);
+  };
+
   return <main className="game-shell" onPointerDown={unlockAudio}>
     <audio ref={audioRef} loop preload="auto" />
     <div className="snow" aria-hidden="true" />
     {phase === 'map' ? <section className="map-screen home-screen">
-      <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="star-total"><Star fill="currentColor" /> 0 / 9</div></header>
+      <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="map-actions"><Button variant="outline" onClick={() => { setReviewIndex(0); setReviewFeedback(''); setPhase('review'); }}><House /> 錯題小雪屋 <b>{wrongItems.length}</b></Button><Button variant="outline" disabled={!certificateReady} onClick={() => setPhase('certificate')} title={certificateReady ? '查看過關證書' : '通過三關熟練／挑戰模式並完成所有錯題訂正後解鎖'}><Award /> 過關證書</Button><div className="star-total"><Star fill="currentColor" /> {completedLevels.length} / 3</div></div></header>
       <div className="forest-map-stage" style={{ backgroundImage: "url('/assets/forest-world-map-v2.png')" }}>
         <aside className="professor-card map-professor"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>沿著雪地小路，挑選今天的公式任務！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside>
         <div className="level-path forest-regions">{LEVELS.map(l => <button key={l.id} className={`level-marker marker-${l.id} ${level === l.id ? 'selected' : ''}`} onClick={() => setLevel(l.id)} aria-pressed={level === l.id}><span>{l.id}</span><b>{l.name}</b><small>{l.grid}×{l.grid}・{l.focus}</small></button>)}</div>
       </div>
       <section className="mode-dock"><div className="mode-copy"><span>目前選擇</span><h2>第 {level} 關・{levelData.name}</h2><p>{levelData.focus}</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><Button className="primary-cta" onClick={resetGame}>開始第 {level} 關 <Target /></Button></section>
-    </section> : <section className="play-screen">
+    </section> : phase === 'review' ? <ReviewHut items={wrongItems} item={reviewItem} question={reviewQuestion} choices={reviewChoices} feedback={reviewFeedback} onAnswer={answerReview} onBack={() => setPhase('map')} /> : phase === 'certificate' ? <Certificate studentName={studentName} onNameChange={setStudentName} onBack={() => setPhase('map')} /> : <section className="play-screen">
       <header className="play-header"><Button variant="outline" size="icon-lg" onClick={() => setPhase('map')} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>第 {level} 關・{MODES[mode].name}</span><b>{levelData.name}</b></div><div className="hud"><span className="hearts">{[0,1,2,3,4].map(i => <Heart key={i} fill={i < hearts ? 'currentColor' : 'transparent'} className={i < hearts ? '' : 'lost'} />)}</span><span><Clock3 /> {mode === 'challenge' ? time : mode === 'learn' ? '∞' : huntTime}</span><span><Target /> {score}/{target}</span><span className="combo">×{Math.max(1, combo)}</span><Button variant="outline" size="icon-sm"><Pause /></Button></div></header>
       {phase === 'briefing' && <Briefing mode={mode} level={levelData} onStart={() => { setHuntTime(searchLimit); setFeedback(level === 1 ? '看題目，敲出正確公式！' : '看題目，敲出正確答案！'); setPhase('hunt'); }} onBack={() => setPhase('map')} />}
       {phase === 'hunt' && <div className="game-layout"><aside className="question-panel formula-mission"><div className="question-number">題目 {score + 1} / {target}</div><div className="geometry-figure"><div className={`geometry-shape ${question.shape}`} style={question.shape === 'sector' ? { '--angle': `${question.angle ?? 90}deg` } as React.CSSProperties : undefined} /><span>{question.values}</span></div><h2>{question.prompt}</h2><div className="mission-callout"><Target /><div><b>{level === 1 ? '敲出正確公式！' : '敲出正確答案！'}</b><p>{level === 1 ? '第一關不用計算，看到題型就辨認公式。' : '看清楚每隻卡皮巴拉舉起的答案牌。'}</p></div></div>
@@ -264,6 +321,16 @@ export default function Home() {
       <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={e => { setMusicVolume(Number(e.target.value)); setMusicMuted(false); }} aria-label="遊戲聲音音量" />
     </div>
   </main>;
+}
+
+function ReviewHut({ items, item: current, question, choices, feedback, onAnswer, onBack }: { items: WrongItem[]; item: WrongItem | null; question: Question | null; choices: (number | string)[]; feedback: string; onAnswer: (value: number | string) => void; onBack: () => void }) {
+  return <section className="review-screen"><header className="play-header"><Button variant="outline" size="icon-lg" onClick={onBack} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>圓圓村複習站</span><b>錯題小雪屋</b></div><div className="review-count"><House /> 尚有 {items.length} 題</div></header><div className="review-cabin"><img src="/assets/professor.webp" alt="陪伴訂正的卡皮巴拉博士" /><div className="review-paper">{!question || !current ? <div className="review-empty"><CheckCircle2 /><h2>錯題全部訂正完成！</h2><p>小雪屋已經清空。回到主地圖繼續完成三關，就能解鎖過關證書。</p><Button className="ready-button" onClick={onBack}>回主地圖</Button></div> : <><span className="eyebrow">第 {current.level} 關錯題・連續答對 {current.correctStreak}/2</span><h2>{question.prompt}</h2><p className="review-values">{question.values}</p><div className="review-choices">{choices.map((choice, index) => <button key={`${choice}-${index}`} onClick={() => onAnswer(choice)} disabled={!!feedback}>{typeof choice === 'number' ? formatAnswer(choice) : choice}</button>)}</div><div className={`review-feedback ${feedback.includes('完成') || feedback.includes('答對') ? 'good' : ''}`}>{feedback || '選出正確公式或答案；連續答對兩次即完成訂正。'}</div><p className="review-hint"><b>博士提示：</b>{question.hint}</p></>}</div></div></section>;
+}
+
+function Certificate({ studentName, onNameChange, onBack }: { studentName: string; onNameChange: (name: string) => void; onBack: () => void }) {
+  const date = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date());
+  const code = `CM-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-123`;
+  return <section className="certificate-screen"><div className="certificate-toolbar"><Button variant="outline" onClick={onBack}><ArrowLeft /> 回主地圖</Button><label>學生姓名<input value={studentName} onChange={e => onNameChange(e.target.value)} placeholder="請輸入姓名" maxLength={20} /></label><Button className="ready-button" onClick={() => window.print()}><Printer /> 列印證書</Button></div><article className="certificate"><div className="certificate-seal"><Award /></div><span>圓圓村聖誕數學學院</span><h2>數學闖關學習證書</h2><p className="certificate-name">茲證明 <b>{studentName.trim() || '＿＿＿＿＿＿'}</b> 同學</p><p>已完成《卡皮巴拉數學敲敲樂》三大關卡，並通過錯題訂正考驗。</p><div className="certificate-skills"><div>圓周長與圓面積</div><div>弧長與扇形面積</div><div>扇形周長與綜合應用</div></div><p className="certificate-standard">達成標準：三關皆以熟練或挑戰模式過關，且錯題連續答對兩次、全部完成訂正。</p><footer><div><b>{date}</b><small>完成日期</small></div><img src="/assets/capy-happy.webp" alt="開心的卡皮巴拉認證印章" /><div><b>{code}</b><small>證書編號</small></div></footer></article></section>;
 }
 
 function Briefing({ mode, level, onStart, onBack }: { mode: Mode; level: typeof LEVELS[number]; onStart: () => void; onBack: () => void }) {
