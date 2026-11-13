@@ -87,6 +87,8 @@ export default function Home() {
   const [reviewStreak, setReviewStreak] = useState(0);
   const [studentName, setStudentName] = useState('');
   const [progressLoaded, setProgressLoaded] = useState(false);
+  const [showFinale, setShowFinale] = useState(false);
+  const [finaleSeen, setFinaleSeen] = useState(false);
   const audioRef = useRef<HTMLAudioElement>(null);
   const fadeTimerRef = useRef<number | null>(null);
 
@@ -143,6 +145,7 @@ export default function Home() {
       setCompletedLevels(savedCompleted);
       setAwakenedLevels(JSON.parse(window.localStorage.getItem('capybara-awakened-levels') || JSON.stringify(savedCompleted)));
       setStudentName(window.localStorage.getItem('capybara-student-name') || '');
+      setFinaleSeen(window.localStorage.getItem('capybara-finale-seen') === 'true');
     } catch { /* ignore damaged local progress */ }
     setProgressLoaded(true);
   }, []);
@@ -205,6 +208,17 @@ export default function Home() {
       if (mode !== 'learn') setCompletedLevels(items => items.includes(level) ? items : [...items, level].sort());
     }
   }, [phase, score, target, playSfx, mode, level]);
+
+  useEffect(() => {
+    if (!progressLoaded || completedLevels.length !== 3 || finaleSeen || (phase !== 'map' && phase !== 'result')) return;
+    const timer = window.setTimeout(() => { setShowFinale(true); playSfx(SFX.clear, 1.15); }, phase === 'result' ? 900 : 250);
+    return () => window.clearTimeout(timer);
+  }, [completedLevels.length, finaleSeen, phase, playSfx, progressLoaded]);
+
+  const closeFinale = useCallback(() => {
+    setShowFinale(false); setFinaleSeen(true);
+    window.localStorage.setItem('capybara-finale-seen', 'true');
+  }, []);
 
   const answerChoices = useMemo(() => {
     const count = mode === 'challenge' ? 4 : 3;
@@ -310,7 +324,7 @@ export default function Home() {
     <audio ref={audioRef} loop preload="auto" />
     <div className="snow" aria-hidden="true" />
     {phase === 'map' ? <section className="map-screen home-screen">
-      <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="map-actions">{wrongItems.length > 0 && <Button variant="outline" onClick={() => { setReviewIndex(0); setReviewStreak(0); setReviewFeedback(''); setPhase('review'); }}><House /> 錯題小雪屋 <b>{wrongItems.length}</b></Button>}<Button variant="outline" disabled={!certificateReady} onClick={() => setPhase('certificate')} title={certificateReady ? '查看過關證書' : '通過三關熟練／挑戰模式並完成所有錯題訂正後解鎖'}><Award /> 過關證書</Button><div className="star-total"><Star fill="currentColor" /> {completedLevels.length} / 3</div></div></header>
+      <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="map-actions">{wrongItems.length > 0 && <Button variant="outline" onClick={() => { setReviewIndex(0); setReviewStreak(0); setReviewFeedback(''); setPhase('review'); }}><House /> 錯題小雪屋 <b>{wrongItems.length}</b></Button>}{completedLevels.length === 3 && <Button variant="outline" onClick={() => setShowFinale(true)}><Star /> 重播過關影片</Button>}<Button variant="outline" onClick={() => setPhase('certificate')} title={certificateReady ? '查看正式過關證書' : '先預覽證書樣式；達成條件後才能列印'}><Award /> {certificateReady ? '過關證書' : '預覽證書'}</Button><div className="star-total"><Star fill="currentColor" /> {completedLevels.length} / 3</div></div></header>
       <div className={`forest-map-stage ${awakenedLevels.length === 3 ? 'village-celebration' : ''}`} style={{ backgroundImage: "url('/assets/forest-world-map-v2.png')" }}>
         <aside className="professor-card map-professor"><img src="/assets/professor.webp" alt="戴著圓眼鏡的水豚博士" /><div><b>水豚博士</b><p>沿著雪地小路，挑選今天的公式任務！</p><Button onClick={() => setShowHelp(true)} variant="outline"><BookOpen /> 操作說明</Button></div></aside>
         <div className="map-progress-effects" aria-hidden="true">{awakenedLevels.includes(1) && <div className="region-awake awake-1"><span>✦　🎄　✦</span><b>松林燈火點亮</b></div>}{awakenedLevels.includes(2) && <div className="region-awake awake-2"><span>🎁　✦　🎀</span><b>工坊開始運轉</b></div>}{awakenedLevels.includes(3) && <div className="region-awake awake-3"><span>★　✨　★</span><b>星光廣場甦醒</b></div>}</div>
@@ -319,7 +333,7 @@ export default function Home() {
         {wrongItems.length > 0 && <button className="wrong-hut-marker" onClick={() => { setReviewIndex(0); setReviewStreak(0); setReviewFeedback(''); setPhase('review'); }}><img src="/assets/wrong-answer-training-cabin.png" alt="隱藏在積雪森林裡、閃著金光的錯題修煉小木屋" /><span className="hut-sparkles" aria-hidden="true">✦　✧　✦</span><span className="hut-label"><b><House /> 錯題小雪屋</b><small>深山修煉中・還有 {wrongItems.length} 題</small></span></button>}
       </div>
       <section className="mode-dock"><div className="mode-copy"><span>闖關步驟</span><h2>① 選模式　② 點主題圖</h2><p>選好下方模式後，直接點主地圖上的關卡開始冒險。</p></div><div className="mode-cards">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} className={`mode-card ${mode === m ? 'active' : ''}`} style={{ '--mode': MODES[m].color } as React.CSSProperties} onClick={() => setMode(m)}><b>{MODES[m].name}</b><span>{MODES[m].ribbon}</span></button>)}</div><label className="player-name"><span>冒險者姓名</span><input value={studentName} onChange={e => setStudentName(e.target.value)} placeholder="輸入姓名" maxLength={20} /><small>證書會自動帶入</small></label></section>
-    </section> : phase === 'review' ? <ReviewHut items={wrongItems} item={reviewItem} question={reviewQuestion} choices={reviewChoices} feedback={reviewFeedback} streak={reviewStreak} onAnswer={answerReview} onBack={() => setPhase('map')} /> : phase === 'certificate' ? <Certificate studentName={studentName} onNameChange={setStudentName} onBack={() => setPhase('map')} /> : <section className="play-screen">
+    </section> : phase === 'review' ? <ReviewHut items={wrongItems} item={reviewItem} question={reviewQuestion} choices={reviewChoices} feedback={reviewFeedback} streak={reviewStreak} onAnswer={answerReview} onBack={() => setPhase('map')} /> : phase === 'certificate' ? <Certificate studentName={studentName} onNameChange={setStudentName} previewOnly={!certificateReady} onBack={() => setPhase('map')} /> : <section className="play-screen">
       <header className="play-header"><Button variant="outline" size="icon-lg" onClick={() => setPhase('map')} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>第 {level} 關・{MODES[mode].name}</span><b>{levelData.name}</b></div><div className="hud"><span className="hearts">{[0,1,2,3,4].map(i => <Heart key={i} fill={i < hearts ? 'currentColor' : 'transparent'} className={i < hearts ? '' : 'lost'} />)}</span><span><Clock3 /> {mode === 'challenge' ? time : mode === 'learn' ? '∞' : huntTime}</span><span><Target /> {score}/{target}</span><span className="combo">×{Math.max(1, combo)}</span><Button variant="outline" size="icon-sm"><Pause /></Button></div></header>
       {phase === 'briefing' && <Briefing mode={mode} level={levelData} onStart={() => { setHuntTime(searchLimit); setFeedback(mode === 'learn' ? '看題目，敲出正確公式！' : '看題目，敲出正確數字答案！'); setPhase('hunt'); }} onBack={() => setPhase('map')} />}
       {phase === 'hunt' && <div className="game-layout"><aside className="question-panel formula-mission"><div className="question-number">題目 {score + 1} / {target}</div><div className="geometry-figure"><div className={`geometry-shape ${question.shape}`} style={question.shape === 'sector' ? { '--angle': `${question.angle ?? 90}deg` } as React.CSSProperties : undefined} /><span>{question.values}</span></div><h2>{question.prompt}</h2><div className="mission-callout"><Target /><div><b>{mode === 'learn' ? '敲出正確公式！' : '敲出正確數字答案！'}</b><p>{mode === 'learn' ? '學習模式不用計算數字，三關都練習辨認公式。' : '看清楚每隻卡皮巴拉舉起的數字答案牌。'}</p></div></div>
@@ -328,6 +342,7 @@ export default function Home() {
       {phase === 'explain' && <Explanation question={question} score={score} target={target} onNext={continueAfterExplanation} />}
       {phase === 'result' && <Result won={score >= target} score={score} target={target} hearts={hearts} onRetry={resetGame} onMap={() => setPhase('map')} />}
     </section>}
+    {showFinale && <FinaleMovie onClose={closeFinale} />}
     {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} />}
     {showWrongHint && <WrongHint hint={question.hint} onClose={() => { setShowWrongHint(false); setHitIndex(null); setHuntTime(searchLimit); setFeedback(mode === 'learn' ? '再看一次題目，找出正確公式！' : '再看一次題目，找出正確數字答案！'); }} />}
     <div className="audio-controls" aria-label="遊戲聲音控制">
@@ -342,10 +357,18 @@ function ReviewHut({ items, item: current, question, choices, feedback, streak, 
   return <section className="review-screen"><header className="play-header"><Button variant="outline" size="icon-lg" onClick={onBack} aria-label="回主地圖"><ArrowLeft /></Button><div className="level-title"><span>圓圓村複習站</span><b>錯題小雪屋</b></div><div className="review-count"><House /> 尚有 {items.length} 題・連勝 {Math.min(streak, 2)}/2</div></header><div className="review-cabin"><img src="/assets/professor.webp" alt="陪伴訂正的卡皮巴拉博士" /><div className="review-paper">{!question || !current ? <div className="review-empty"><CheckCircle2 /><h2>錯題全部訂正完成！</h2><p>小雪屋已經清空。每一道錯題都只作答一次，不會重複按同一題累計。回到主地圖繼續完成三關，就能解鎖過關證書。</p><Button className="ready-button" onClick={onBack}>回主地圖</Button></div> : <><span className="eyebrow">第 {current.level} 關錯題・不同題目連勝 {Math.min(streak, 2)}/2</span><h2>{question.prompt}</h2><p className="review-values">{question.values}</p><div className="review-choices">{choices.map((choice, index) => <button key={`${choice}-${index}`} onClick={() => onAnswer(choice)} disabled={!!feedback}>{typeof choice === 'number' ? formatAnswer(choice) : choice}</button>)}</div><div className={`review-feedback ${feedback.includes('成功') || feedback.includes('答對') ? 'good' : ''}`}>{feedback || '每題只作答一次；連續答對兩道不同錯題即完成連勝修煉。'}</div><p className="review-hint"><b>博士提示：</b>{question.hint}</p></>}</div></div></section>;
 }
 
-function Certificate({ studentName, onNameChange, onBack }: { studentName: string; onNameChange: (name: string) => void; onBack: () => void }) {
+function Certificate({ studentName, onNameChange, previewOnly: _previewOnly, onBack }: { studentName: string; onNameChange: (name: string) => void; previewOnly: boolean; onBack: () => void }) {
   const date = new Intl.DateTimeFormat('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date());
   const code = `CM-${new Date().toISOString().slice(0, 10).replaceAll('-', '')}-123`;
   return <section className="certificate-screen"><div className="certificate-toolbar"><Button variant="outline" onClick={onBack}><ArrowLeft /> 回主地圖</Button><label>學生姓名<input value={studentName} onChange={e => onNameChange(e.target.value)} placeholder="請輸入姓名" maxLength={20} /></label><Button className="ready-button" onClick={() => window.print()}><Printer /> 列印證書</Button></div><article className="certificate extravagant"><div className="cert-bunting" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /><i /></div><div className="cert-fireworks firework-a" aria-hidden="true">✦ ✧ ★ ✧ ✦</div><div className="cert-fireworks firework-b" aria-hidden="true">★ ✦ ✧ ✦ ★</div><div className="cert-snow snow-a">❄</div><div className="cert-snow snow-b">❄</div><div className="cert-gift gift-a" aria-hidden="true">🎁</div><div className="cert-gift gift-b" aria-hidden="true">🎄</div><div className="cert-stars">★　✦　★　✦　★</div><div className="certificate-ribbon">聖誕數學超級勇者</div><div className="certificate-seal"><Award /></div><span>圓圓村聖誕數學學院・最高榮譽</span><h2>勇者冒險榮耀證書</h2><p className="certificate-name">隆重頒發給 <b>{studentName.trim() || '＿＿＿＿＿＿'}</b> 同學</p><p>你以智慧、勇氣與永不放棄的精神完成《卡皮巴拉數學敲敲樂》，找回三枚聖誕數學徽章，拯救圓圓村的聖誕星光！</p><div className="cert-quest-title"><span>勇者聖誕冒險路線</span><b>三枚徽章全部蒐集</b></div><div className="cert-adventure"><div className="quest-stop pine"><img src="/assets/level-round-pine.png" alt="圓圓松林" /><strong>圓圓松林</strong><small>圓周長・圓面積</small><em>公式之星</em></div><div className="quest-path">✦ ✦ ✦</div><div className="quest-stop workshop"><img src="/assets/level-sector-workshop.png" alt="扇形禮物工坊" /><strong>扇形禮物工坊</strong><small>弧長・扇形面積</small><em>計算之星</em></div><div className="quest-path">✦ ✦ ✦</div><div className="quest-stop plaza"><img src="/assets/level-starlight-plaza.png" alt="星光幾何廣場" /><strong>星光幾何廣場</strong><small>扇形周長・綜合題</small><em>解題之星</em></div></div><div className="certificate-skills"><div><b>❶</b>公式辨認小勇者<small>熟悉圓與扇形的重要公式</small></div><div><b>❷</b>精準計算冒險家<small>能運用角度比例完成計算</small></div><div><b>❸</b>勇敢訂正守護者<small>面對錯題也不放棄</small></div></div><div className="cert-hero-parade"><div className="parade-crown">👑 圓圓村年度數學英雄 👑</div><img src="/assets/certificate-capybara-santa-parade.png" alt="卡皮巴拉聖誕老人與卡皮巴拉勇者隊一起歡呼" /><span>卡皮巴拉聖誕老人親自授勳</span></div><p className="certificate-standard">勇者認證標準：三關皆以熟練或挑戰模式過關，並在錯題小雪屋連續答對兩道不同錯題、完成全部訂正。</p><footer><div><b>{date}</b><small>完成日期</small></div><div className="capy-medal"><img src="/assets/capy-happy.webp" alt="開心的卡皮巴拉勇者隊長" /><span>最高榮譽認證</span></div><div><b>{code}</b><small>勇者證書編號</small></div></footer><div className="cert-snowbank" aria-hidden="true"><span>❄</span><b>聖誕數學冒險任務・華麗完成！</b><span>❄</span></div></article></section>;
+}
+
+function FinaleMovie({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const timer = window.setTimeout(onClose, 12000);
+    return () => window.clearTimeout(timer);
+  }, [onClose]);
+  return <div className="finale-movie" role="dialog" aria-modal="true" aria-label="三關全過關慶祝影片"><button className="finale-skip" onClick={onClose}>跳過影片 ×</button><div className="finale-progress" /><div className="finale-confetti" aria-hidden="true">✦　★　❄　🎊　✧　★　❄　🎊</div><section className="finale-scene finale-one"><img src="/assets/forest-world-map-v2.png" alt="三大區域全部點亮的圓圓村" /><div><span>三大區域全部甦醒</span><h2>圓圓村的聖誕星光回來了！</h2></div></section><section className="finale-scene finale-two"><img src="/assets/certificate-capybara-santa-parade.png" alt="卡皮巴拉聖誕老人與勇者隊歡呼" /><div><span>卡皮巴拉勇者隊集結</span><h2>數學超級勇者誕生！</h2></div></section><section className="finale-scene finale-three"><div className="finale-award"><Award /><span>最高榮譽</span></div><img src="/assets/capy-happy.webp" alt="開心慶祝的卡皮巴拉" /><div><span>聖誕冒險任務完成</span><h2>勇者榮耀證書正式解鎖！</h2><Button className="ready-button" onClick={onClose}>領取我的證書</Button></div></section></div>;
 }
 
 function Briefing({ mode, level, onStart, onBack }: { mode: Mode; level: typeof LEVELS[number]; onStart: () => void; onBack: () => void }) {
