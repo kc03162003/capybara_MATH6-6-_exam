@@ -49,6 +49,8 @@ const MUSIC = {
   plaza: '/sound/winter-playtime-bells.mp3',
   challenge: '/sound/capybara-sleigh-ride.mp3',
   review: '/sound/cocoa-and-counting.mp3',
+  intro: '/sound/intro-christmas-mystery.mp3',
+  finale: '/sound/finale-christmas-victory.mp3',
 } as const;
 const SFX = {
   swing: '/sound/hammer-swing.mp3',
@@ -98,8 +100,8 @@ export default function Home() {
   const target = mode === 'learn' ? 5 : 10;
   const searchLimit = mode === 'learn' ? 0 : mode === 'practice' ? 20 : 6;
   const musicTrack = useMemo(() => {
-    if (showIntro) return MUSIC.map;
-    if (showFinale) return MUSIC.challenge;
+    if (showIntro) return MUSIC.intro;
+    if (showFinale) return MUSIC.finale;
     if (phase === 'review') return MUSIC.review;
     if (phase === 'certificate') return MUSIC.challenge;
     if (phase === 'map' || phase === 'briefing' || phase === 'explain') return MUSIC.map;
