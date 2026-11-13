@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, BookOpen, Clock3, Heart, Pause, RotateCcw, Snowflake, Star, Target, X } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowLeft, BookOpen, Clock3, Heart, Music, Pause, RotateCcw, Snowflake, Star, Target, Volume2, VolumeX, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 
@@ -40,6 +40,14 @@ const QUESTIONS: Question[][] = [
 ];
 
 const CAPY_POSES = ['/assets/capy-pose-peek-left.png', '/assets/capy-pose-surprise.png', '/assets/capy-pose-wave.png'];
+const MUSIC = {
+  map: '/sound/cocoa-and-counting.mp3',
+  pineLearn: '/sound/morning-lessons-in-the-pines.mp3',
+  pinePractice: '/sound/puzzles-in-the-pine.mp3',
+  workshop: '/sound/the-clockwork-workshop.mp3',
+  plaza: '/sound/winter-playtime-bells.mp3',
+  challenge: '/sound/capybara-sleigh-ride.mp3',
+} as const;
 const formulaOptions = QUESTIONS.flat().map(q => q.formula);
 const formatAnswer = (n: number) => Number.isInteger(n) ? String(n) : String(n.toFixed(2).replace(/0+$/, '').replace(/\.$/, ''));
 export default function Home() {
@@ -57,11 +65,74 @@ export default function Home() {
   const [correctHit, setCorrectHit] = useState<number | null>(null);
   const [showWrongHint, setShowWrongHint] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [musicMuted, setMusicMuted] = useState(false);
+  const [musicVolume, setMusicVolume] = useState(.35);
+  const [audioUnlocked, setAudioUnlocked] = useState(false);
+  const audioRef = useRef<HTMLAudioElement>(null);
+  const fadeTimerRef = useRef<number | null>(null);
 
   const levelData = LEVELS[level - 1];
   const question = QUESTIONS[level - 1][questionIndex % QUESTIONS[level - 1].length];
   const target = mode === 'learn' ? 5 : mode === 'practice' ? 8 : 10;
   const searchLimit = mode === 'learn' ? 0 : level === 2 ? 20 : mode === 'practice' ? 7 : 5;
+  const musicTrack = useMemo(() => {
+    if (phase === 'map' || phase === 'briefing' || phase === 'explain') return MUSIC.map;
+    if (phase === 'result' || mode === 'challenge') return MUSIC.challenge;
+    if (level === 1) return mode === 'learn' ? MUSIC.pineLearn : MUSIC.pinePractice;
+    return level === 2 ? MUSIC.workshop : MUSIC.plaza;
+  }, [phase, mode, level]);
+
+  const unlockAudio = useCallback(() => {
+    if (audioUnlocked) return;
+    setAudioUnlocked(true);
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.src = musicTrack;
+    audio.volume = musicMuted ? 0 : musicVolume;
+    void audio.play().catch(() => undefined);
+  }, [audioUnlocked, musicTrack, musicMuted, musicVolume]);
+
+  useEffect(() => {
+    const savedVolume = window.localStorage.getItem('capybara-music-volume');
+    const savedMuted = window.localStorage.getItem('capybara-music-muted');
+    if (savedVolume !== null) setMusicVolume(Math.min(1, Math.max(0, Number(savedVolume))));
+    if (savedMuted !== null) setMusicMuted(savedMuted === 'true');
+  }, []);
+
+  useEffect(() => {
+    window.localStorage.setItem('capybara-music-volume', String(musicVolume));
+    window.localStorage.setItem('capybara-music-muted', String(musicMuted));
+    const audio = audioRef.current;
+    if (audio && audio.src.endsWith(musicTrack)) audio.volume = musicMuted ? 0 : musicVolume;
+  }, [musicVolume, musicMuted, musicTrack]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audioUnlocked || !audio) return;
+    if (fadeTimerRef.current !== null) window.clearInterval(fadeTimerRef.current);
+    const targetVolume = musicMuted ? 0 : musicVolume;
+    if (audio.src.endsWith(musicTrack)) {
+      audio.volume = targetVolume;
+      void audio.play().catch(() => undefined);
+      return;
+    }
+    fadeTimerRef.current = window.setInterval(() => {
+      if (audio.volume > .05) {
+        audio.volume = Math.max(0, audio.volume - .05);
+        return;
+      }
+      if (fadeTimerRef.current !== null) window.clearInterval(fadeTimerRef.current);
+      audio.src = musicTrack;
+      audio.volume = 0;
+      void audio.play().then(() => {
+        fadeTimerRef.current = window.setInterval(() => {
+          audio.volume = Math.min(targetVolume, audio.volume + .05);
+          if (audio.volume >= targetVolume && fadeTimerRef.current !== null) window.clearInterval(fadeTimerRef.current);
+        }, 45);
+      }).catch(() => undefined);
+    }, 45);
+    return () => { if (fadeTimerRef.current !== null) window.clearInterval(fadeTimerRef.current); };
+  }, [musicTrack, audioUnlocked, musicMuted, musicVolume]);
 
   const answerChoices = useMemo(() => {
     const count = mode === 'challenge' ? 4 : 3;
@@ -134,7 +205,8 @@ export default function Home() {
     setQuestionIndex(i => i + 1); setHitIndex(null); setCorrectHit(null); setHuntTime(searchLimit); setFeedback(level === 1 ? '看題目，敲出正確公式！' : '看題目，敲出正確答案！'); setPhase('hunt');
   };
 
-  return <main className="game-shell">
+  return <main className="game-shell" onPointerDown={unlockAudio}>
+    <audio ref={audioRef} loop preload="auto" />
     <div className="snow" aria-hidden="true" />
     {phase === 'map' ? <section className="map-screen home-screen">
       <header className="brand-bar"><div><span className="eyebrow">圓圓村的聖誕任務</span><h1>卡皮巴拉數學敲敲樂</h1></div><div className="star-total"><Star fill="currentColor" /> 0 / 9</div></header>
@@ -154,6 +226,11 @@ export default function Home() {
     </section>}
     {showHelp && <HelpOverlay onClose={() => setShowHelp(false)} />}
     {showWrongHint && <WrongHint hint={question.hint} onClose={() => { setShowWrongHint(false); setHitIndex(null); setHuntTime(searchLimit); setFeedback('再看一次題目，找出正確公式！'); }} />}
+    <div className="audio-controls" aria-label="背景音樂控制">
+      <Music aria-hidden="true" />
+      <button type="button" onClick={() => setMusicMuted(v => !v)} aria-label={musicMuted ? '開啟背景音樂' : '關閉背景音樂'}>{musicMuted ? <VolumeX /> : <Volume2 />}</button>
+      <input type="range" min="0" max="1" step="0.05" value={musicVolume} onChange={e => { setMusicVolume(Number(e.target.value)); setMusicMuted(false); }} aria-label="背景音樂音量" />
+    </div>
   </main>;
 }
 
