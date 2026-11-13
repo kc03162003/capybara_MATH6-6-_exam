@@ -98,13 +98,14 @@ export default function Home() {
   const target = mode === 'learn' ? 5 : 10;
   const searchLimit = mode === 'learn' ? 0 : mode === 'practice' ? 20 : 6;
   const musicTrack = useMemo(() => {
+    if (showIntro) return MUSIC.map;
     if (phase === 'review') return MUSIC.review;
     if (phase === 'certificate') return MUSIC.challenge;
     if (phase === 'map' || phase === 'briefing' || phase === 'explain') return MUSIC.map;
     if (phase === 'result' || mode === 'challenge') return MUSIC.challenge;
     if (level === 1) return mode === 'learn' ? MUSIC.pineLearn : MUSIC.pinePractice;
     return level === 2 ? MUSIC.workshop : MUSIC.plaza;
-  }, [phase, mode, level]);
+  }, [phase, mode, level, showIntro]);
   const certificateReady = completedLevels.length === 3 && wrongItems.length === 0;
   const reviewItem = wrongItems.length ? wrongItems[reviewIndex % wrongItems.length] : null;
   const reviewQuestion = reviewItem ? QUESTIONS[reviewItem.level - 1][reviewItem.questionIndex] : null;
@@ -380,7 +381,7 @@ function IntroMovie({ onClose }: { onClose: () => void }) {
     const timer = window.setTimeout(onClose, 15000);
     return () => window.clearTimeout(timer);
   }, [onClose]);
-  return <div className="finale-movie intro-movie" role="dialog" aria-modal="true" aria-label="卡皮巴拉數學敲敲樂片頭故事"><button className="finale-skip" onClick={onClose}>跳過故事 ×</button><div className="intro-progress" /><section className="intro-scene intro-one"><img src="/assets/forest-world-map-v2.png" alt="原本閃耀的圓圓村" /><div><span>很久很久以前……</span><h2>圓圓村的聖誕星光突然熄滅了</h2><p>三顆守護數學智慧的星星，散落在白雪森林深處。</p></div></section><section className="intro-scene intro-two"><img src="/assets/professor.webp" alt="尋找勇者的卡皮巴拉博士" /><div><span>卡皮巴拉博士發出召集令</span><h2>只有懂得圓與扇形的勇者，才能找回星光！</h2><p>公式、計算與勇敢訂正，將成為冒險中最強大的力量。</p></div></section><section className="intro-scene intro-three"><img src="/assets/certificate-capybara-santa-parade.png" alt="等待出發的卡皮巴拉勇者隊" /><div><span>現在，冒險就要開始</span><h2>前往三大區域，喚醒圓圓村的聖誕節！</h2><Button className="ready-button" onClick={onClose}>接受聖誕數學任務</Button></div></section></div>;
+  return <div className="finale-movie intro-movie" role="dialog" aria-modal="true" aria-label="卡皮巴拉數學敲敲樂片頭故事"><button className="finale-skip" onClick={onClose}>跳過故事 ×</button><div className="intro-progress" /><section className="intro-scene intro-one"><img src="/assets/forest-world-map-v2.png" alt="原本閃耀的圓圓村" /><div><span>很久很久以前……</span><h2>圓圓村的聖誕星光<br />突然熄滅了</h2><p>三顆守護數學智慧的星星，<br />散落在白雪森林深處。</p></div></section><section className="intro-scene intro-two"><img src="/assets/professor.webp" alt="尋找勇者的卡皮巴拉博士" /><div><span>卡皮巴拉博士發出召集令</span><h2>只有懂得圓與扇形的勇者，<br />才能找回星光！</h2><p>公式、計算與勇敢訂正，<br />將成為冒險中最強大的力量。</p></div></section><section className="intro-scene intro-three"><img src="/assets/certificate-capybara-santa-parade.png" alt="等待出發的卡皮巴拉勇者隊" /><div><span>現在，冒險就要開始</span><h2>前往三大區域，<br />喚醒圓圓村的聖誕節！</h2><Button className="ready-button" onClick={onClose}>接受聖誕數學任務</Button></div></section></div>;
 }
 
 function FinaleMovie({ onClose }: { onClose: () => void }) {
