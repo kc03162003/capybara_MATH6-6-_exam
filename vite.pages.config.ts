@@ -4,7 +4,7 @@ import path from 'node:path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  base: '/capybara-math-6-6/',
+  base: '/capybara_MATH6-6-_exam/',
   css: { postcss: { plugins: [tailwindcss()] } },
   plugins: [react()],
   resolve: { alias: { '@': path.resolve(__dirname, '.') } },

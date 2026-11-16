@@ -2,7 +2,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 const root = path.resolve('pages-dist');
-const prefix = '/capybara-math-6-6';
+const prefix = '/capybara_MATH6-6-_exam';
 
 async function visit(directory) {
   for (const entry of await readdir(directory, { withFileTypes: true })) {

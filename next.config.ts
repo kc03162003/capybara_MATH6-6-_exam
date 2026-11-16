@@ -5,8 +5,8 @@ const isGitHubPages = process.env.GITHUB_PAGES === 'true';
 const nextConfig: NextConfig = {
   ...(isGitHubPages ? {
     output: 'export' as const,
-    basePath: '/capybara-math-6-6',
-    assetPrefix: '/capybara-math-6-6/',
+    basePath: '/capybara_MATH6-6-_exam',
+    assetPrefix: '/capybara_MATH6-6-_exam/',
   } : {}),
 };
 
