@@ -145,13 +145,18 @@ export default function Home() {
 
   useEffect(() => {
     try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('reset') === '1') {
+        Object.keys(window.localStorage).filter(key => key.startsWith('capybara-')).forEach(key => window.localStorage.removeItem(key));
+        window.history.replaceState({}, '', window.location.pathname);
+      }
       setWrongItems(JSON.parse(window.localStorage.getItem('capybara-wrong-items') || '[]'));
       const savedCompleted = JSON.parse(window.localStorage.getItem('capybara-completed-levels') || '[]');
       setCompletedLevels(savedCompleted);
       setAwakenedLevels(JSON.parse(window.localStorage.getItem('capybara-awakened-levels') || JSON.stringify(savedCompleted)));
       setStudentName(window.localStorage.getItem('capybara-student-name') || '');
       setFinaleSeen(window.localStorage.getItem('capybara-finale-seen') === 'true');
-      const preview = new URLSearchParams(window.location.search).get('preview');
+      const preview = params.get('preview');
       if (preview === 'certificate') setPhase('certificate');
       if (preview === 'finale') setShowFinale(true);
       if (preview === 'intro') setShowIntro(true);
