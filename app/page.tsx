@@ -977,7 +977,7 @@ export default function Home() {
       context.registerTool(
         {
           name: 'start_math_game',
-          title: '開始數學敲敲樂',
+          title: '開始扇形的周長和面積',
           description: '選擇關卡與訓練模式，並在畫面上開始一局遊戲。',
           inputSchema: {
             type: 'object',
@@ -1129,7 +1129,7 @@ export default function Home() {
           <header className="brand-bar">
             <div>
               <span className="eyebrow">圓圓村的聖誕任務</span>
-              <h1>卡皮巴拉數學敲敲樂</h1>
+              <h1>扇形的周長和面積</h1>
             </div>
             <div className="map-actions">
               <Button variant="outline" onClick={() => setPhase('collection')}>
@@ -1732,13 +1732,13 @@ function ResidentCollection({
           <span className="eyebrow">跨遊戲共同收藏</span>
           <h1>學習城市居民收藏館</h1>
           <p>
-            已收藏 {unique.size}/20 位居民。這裡會合併「比與比值」與「卡皮巴拉數學敲敲樂」抽到的公仔。
+            已收藏 {unique.size}/20 位居民。這裡會合併「比與比值」與「扇形的周長和面積」抽到的公仔。
           </p>
         </div>
         <span className="collection-city" aria-hidden="true">🏙️</span>
       </header>
       <nav className="collection-game-links" aria-label="可以獲得居民公仔的遊戲">
-        <button type="button" onClick={onBack}>🎄 回味卡皮巴拉數學敲敲樂</button>
+        <button type="button" onClick={onBack}>🎄 回味扇形的周長和面積</button>
         <a href="https://kc03162003.github.io/6A-5_exam/">🌞 前往比與比值・陽光遊戲鎮</a>
       </nav>
       <p className="collection-storage-note">
@@ -2128,7 +2128,7 @@ function IntroMovie({
       className={`finale-movie intro-movie ${playing ? '' : 'movie-waiting'}`}
       role="dialog"
       aria-modal="true"
-      aria-label="卡皮巴拉數學敲敲樂片頭故事"
+      aria-label="扇形的周長和面積片頭故事"
     >
       <button className="finale-skip" onClick={onClose}>
         跳過故事 ×
